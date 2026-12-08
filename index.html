@@ -181,6 +181,8 @@ details.mondex{padding:8px}
 .mon>div{display:grid;gap:2px}
 .mon b{font:700 .8rem var(--f-body)}
 .mon small{font-size:.62rem;line-height:1.3;color:#55574f}
+.monhead{grid-column:1/-1;font:700 .72rem var(--f-body);color:var(--muted);margin-top:4px}
+.mon.boss{border-color:#c93a26;background:#fff4f1}
 .mon.lock{background:var(--panel2);border-style:dashed;color:var(--muted)}
 .mon.lock small{color:var(--muted)}
 .upgrade{display:grid;gap:7px;padding:10px;border-radius:8px;background:#fff;border:2.5px solid var(--up-border,#a9a69a)}
@@ -416,7 +418,8 @@ details.mondex{padding:8px}
         <details><summary>밤과 몬스터</summary><p class="note">
           밤을 시작하면 빨간 점선 길로 몬스터가 와요. 막아 내면 지도가 열리고 새 글자를 받아요.<br>
           두 번째 아침부터 탐험한 땅에 🌀 <b>균열·굴</b>이 생겨요. 근처에 타워를 지으면 낮 동안 자동으로 공격해 부숴요(🪵2 + 글자 1장). 밤까지 남으면 그곳에서도 몬스터가 나와요.<br>
-          여섯 지역을 되찾은 뒤에도 밤은 끝없이 이어지고, 5번째 밤마다 <b>검은 왕</b>이 와요.<br>
+          🚨 <b>10번째 밤부터</b>는 낮에 한 번씩 <b>비상 상태</b>가 와요. 빨간 균열을 45초 안에 부수면 보너스(🪵2 + 글자 2장), 못 부수면 낮인데도 몬스터가 몰려와요.<br>
+          여섯 지역을 되찾은 뒤에도 밤은 끝없이 이어지고, 5번째 밤마다 <b>보스</b>가 와요(검은 왕 → 군단 여왕 → 바위 거인 → 안개 유령 → 쌍머리 뱀 → 일식 군주 순서, 35번째 밤부터는 둘씩).<br>
           단어마다 뜻에 맞는 <b>✨ 기술</b>이 있고, 긴 단어일수록 타워가 크고 세요.</p></details>
       </div>
     </aside>
@@ -563,7 +566,22 @@ const MONSTERS={
   king:{name:'검은 왕',first:5,size:44,hp:120,speed:32,hit:2.4,armor:.18,slowRes:.25,trait:'왕관 달린 큰 몸체 · 받는 피해 18% 감소 · 둔화 25% 감소',boss:true,
     shape:[[-.5,-.35],[-.2,-.19],[0,-.48],[.22,-.19],[.5,-.35],[.39,.35],[.22,.48],[-.2,.48],[-.37,.35]],eyes:[[-.17,.02],[.17,.02]],er:.07}
 };
-const MON_ORDER=['mote','fang','shell','wings','spire','king'];
+// More bosses: one every 5th night, in turn. Each has one clear trick children can learn to answer.
+Object.assign(MONSTERS,{
+  hive:{name:'군단 여왕',first:10,size:46,hp:170,speed:28,hit:2.6,armor:.1,slowRes:.2,boss:true,ability:'summon',trait:'알주머니가 달린 몸 · 4초마다 그림자 방울 2마리를 불러요',
+    shape:[[-.5,.22],[-.46,-.12],[-.32,-.4],[-.14,-.26],[0,-.5],[.14,-.26],[.32,-.4],[.46,-.12],[.5,.22],[.3,.46],[-.3,.46]],eyes:[[-.16,.02],[.16,.02],[0,-.16]],er:.06},
+  golem:{name:'바위 거인',first:15,size:52,hp:270,speed:22,hit:3,armor:.4,slowRes:.7,boss:true,immune:true,trait:'각진 바위 몸 · 받는 피해 40% 감소 · 기절·얼리기·밀어내기에 끄떡없어요',
+    shape:[[-.44,-.3],[-.24,-.48],[.24,-.48],[.44,-.3],[.5,.1],[.38,.48],[-.38,.48],[-.5,.1]],eyes:[[-.16,-.14],[.16,-.14]],er:.05},
+  phantom:{name:'안개 유령',first:20,size:42,hp:180,speed:30,hit:2.6,armor:.1,slowRes:.5,boss:true,ability:'blink',trait:'물결치는 옷자락 · 5초마다 길을 순간이동해 건너뛰어요',
+    shape:[[-.42,-.08],[-.32,-.4],[0,-.5],[.32,-.4],[.42,-.08],[.46,.46],[.26,.3],[.1,.48],[-.1,.3],[-.26,.48],[-.46,.46]],eyes:[[-.14,-.14],[.14,-.14]],er:.075},
+  hydra:{name:'쌍머리 뱀',first:25,size:48,hp:220,speed:30,hit:2.8,armor:.15,slowRes:.25,boss:true,split:3,trait:'머리가 둘 · 쓰러지면 송곳니 3마리로 갈라져요',
+    shape:[[-.5,.46],[-.48,-.04],[-.4,-.46],[-.2,-.32],[-.08,-.02],[.08,-.02],[.2,-.32],[.4,-.46],[.48,-.04],[.5,.46]],eyes:[[-.31,-.26],[.31,-.26]],er:.06},
+  eclipse:{name:'일식 군주',first:30,size:54,hp:320,speed:24,hit:3.4,armor:.22,slowRes:.35,boss:true,ability:'heal',trait:'검은 해와 빛살 · 주변 몬스터와 자신을 계속 치유해요',
+    shape:Array.from({length:24},(_,i)=>{const a=i/24*Math.PI*2-Math.PI/2,r=i%2?.38:.5;return [Math.cos(a)*r,Math.sin(a)*r];}),eyes:[[-.13,-.02],[.13,-.02]],er:.065}
+});
+const MON_ORDER=['mote','fang','shell','wings','spire','king','hive','golem','phantom','hydra','eclipse'];
+const BOSS_ORDER=MON_ORDER.filter(id=>MONSTERS[id].boss);
+function bossesFor(n){if(n%5)return [];const i=(n/5-1)%BOSS_ORDER.length,out=[BOSS_ORDER[i]];if(n>=35)out.push(BOSS_ORDER[(i+3)%BOSS_ORDER.length]);return out;}
 // Open-world tuning: roads are ~2.5× longer than the v2 lane and towers can cluster where roads meet,
 // so field speed and HP get one world factor each. The doc's formulas stay untouched inside waveFor().
 const TUNE={speed:1.25,hp:1.18,endless:.07}; // hp: word skills make towers stronger, so monsters from wave 3 on are 18% tougher // after the six regions, HP gains +7% per wave on top of the doc curve
@@ -572,7 +590,7 @@ function waveFor(n){
   const hpK=1+.105*(n-1),dmgK=1+.06*(n-1),spdK=1+Math.min(.28,.012*(n-1)),atkK=1+.08*(n-1);
   const count=Math.min(24,6+Math.floor(.8*n)),pool=MON_ORDER.filter(id=>!MONSTERS[id].boss&&MONSTERS[id].first<=n);
   const list=Array.from({length:count},(_,i)=>pool[(i+n)%pool.length]);
-  if(n%5===0)list[count-1]='king';
+  bossesFor(n).forEach((b,k)=>list[count-1-k]=b);
   return {n,hpK,dmgK,spdK,atkK,count,list,gap:Math.max(.5,.86-.012*(n-1))};
 }
 function makeEnemy(id,w){
@@ -786,7 +804,7 @@ let toastTimer=0,bannerTimer=null,miniTimer=0,fogWarnAt=0,started=true,tutTimer=
 
 function state0(){return {practiced:(typeof state!=='undefined'&&state)?state.practiced:new Set()};}
 function reset(){
-  state={tut:-1,tutMoved:0,discard:false,seedForce:tutDone()?null:'FIRE',round:0,wave:1,hp:MAX_HP,rackSize:16,rifts:[],rshots:[],riftQ:[],rclock:0,flies:[],shopOpen:false,score:0,ff:false,quests:[],seenMon:new Set(),mode:'explore',towers:[],seen:new Set(),wood:0,repaired:false,modified:false,pending:null,
+  state={tut:-1,tutMoved:0,discard:false,seedForce:tutDone()?null:'FIRE',round:0,wave:1,hp:MAX_HP,rackSize:16,rifts:[],rshots:[],riftQ:[],rclock:0,emerg:null,dayQ:[],dclock:0,dayW:null,flies:[],shopOpen:false,score:0,ff:false,quests:[],seenMon:new Set(),mode:'explore',towers:[],seen:new Set(),wood:0,repaired:false,modified:false,pending:null,
     bag:[],ground:[],stones:[],chests:[],enemies:[],shots:[],rings:[],zaps:[],parts:[],texts:[],shield:0,spawned:0,clock:0,
     found:new Set(),hint:{},newClues:0,player:{x:BASE.x,y:BASE.y+100,face:1,moving:false,target:null},
     selTower:null,nightA:0,shake:0,hitFlash:0,combos:new Set(),practiced:state0().practiced,links:[],cFilter:'star',newCombos:0,practice:null,quiz:null,chop:null,chopIntent:null,nearTree:null,nearBase:false,abcOpen:false};
@@ -992,13 +1010,15 @@ function renderDex(){
     d.innerHTML='<div class="si">'+k.icon+'</div><div><b>'+w+'</b> · '+k.name+(state.seen.has(w)?' ✅':'')+'<br>'+k.desc+(patternTags(w).length?'<br>'+patternTags(w).map(t=>'<span class="skill">'+t+'</span>').join(''):'')+'</div>';return d;}),
     Object.assign(document.createElement('div'),{className:'skillrow lock',innerHTML:'<div class="si">📏</div><div><b>글자 수 보너스</b><br>공격 단어는 4글자가 기준이에요. 한 글자 길어질 때마다 피해 +8% (3글자는 −8%).</div>'}),
     Object.assign(document.createElement('div'),{className:'skillrow lock',innerHTML:'<div class="si">👯</div><div><b>쌍둥이 글자</b><br>같은 글자가 연달아 든 단어(TREE·BELL…)는 20% 확률로 한 번 더 공격해요. 방어 단어(WALL)는 보호막 +1.</div>'}));
-  $('monCount').textContent=state.seenMon.size+' / 6';
-  $('monDex').replaceChildren(...MON_ORDER.map(id=>{const m=MONSTERS[id],seen=state.seenMon.has(id),d=document.createElement('div');d.className='mon'+(seen?'':' lock');
+  $('monCount').textContent=state.seenMon.size+' / '+MON_ORDER.length;
+  const monHead=t=>Object.assign(document.createElement('div'),{className:'monhead',textContent:t});
+  $('monDex').replaceChildren(monHead('일반 몬스터'),...MON_ORDER.filter(id=>!MONSTERS[id].boss).map(monCard),monHead('👑 보스 · 5번째 밤마다'),...BOSS_ORDER.map(monCard));
+  function monCard(id){const m=MONSTERS[id],seen=state.seenMon.has(id),d=document.createElement('div');d.className='mon'+(seen?'':' lock');
     const c=document.createElement('canvas');c.width=112;c.height=92;const g=c.getContext('2d');g.scale(2,2);
-    if(seen)drawMonster(g,id,28,24,Math.min(1.1,34/m.size),false,0,0);else{g.font='800 22px "Gothic A1", sans-serif';g.fillStyle='#5d7377';g.textAlign='center';g.textBaseline='middle';g.fillText('?',28,24);}
+    if(seen)drawMonster(g,id,28,24,Math.min(1.1,34/m.size),false,0,0);if(m.boss)d.classList.add('boss');else{g.font='800 22px "Gothic A1", sans-serif';g.fillStyle='#5d7377';g.textAlign='center';g.textBaseline='middle';g.fillText('?',28,24);}
     d.append(c);const t=document.createElement('div');
-    t.innerHTML=seen?'<b>'+m.name+'</b><small>체력 '+m.hp+' · 속도 '+m.speed+' · 타격 '+m.hit+'<br>'+m.trait.split(' · ').slice(1).join(' · ')+'</small>':'<b>???</b><small>'+(m.boss?'5의 배수 웨이브':'WAVE '+m.first+'부터')+'</small>';
-    d.append(t);return d;}));
+    t.innerHTML=seen?'<b>'+m.name+'</b><small>체력 '+m.hp+' · 속도 '+m.speed+' · 타격 '+m.hit+'<br>'+m.trait.split(' · ').slice(1).join(' · ')+'</small>':'<b>???</b><small>'+(m.boss?'WAVE '+m.first+' 보스':'WAVE '+m.first+'부터')+'</small>';
+    d.append(t);return d;}
 }
 // Letters become a tower the moment they spell a word: no confirm button.
 function changed(){const input=$('word');input.value=input.value.toUpperCase().replace(/[^A-Z]/g,'');state.pending=null;
@@ -1663,8 +1683,9 @@ function landShot(sh){
     if(sk.wet)e.wet=Math.max(e.wet||0,sk.wet);
     if(!main)return;
     const boss=MONSTERS[e.id].boss;
-    if(sk.freeze&&e.wet>0){e.stun=Math.max(e.stun||0,sk.freeze*(boss?.4:1));e.frozen=e.stun;floatText(e.x,e.y-26,'꽁!','#2f86c9');}
-    if(sk.stun&&Math.random()<sk.stun.p)e.stun=Math.max(e.stun||0,sk.stun.t*(boss?.4:1));
+    const imm=MONSTERS[e.id].immune;
+    if(sk.freeze&&e.wet>0&&!imm){e.stun=Math.max(e.stun||0,sk.freeze*(boss?.4:1));e.frozen=e.stun;floatText(e.x,e.y-26,'꽁!','#2f86c9');}
+    if(sk.stun&&!imm&&Math.random()<sk.stun.p)e.stun=Math.max(e.stun||0,sk.stun.t*(boss?.4:1));
     if(sk.knock&&!boss)pushBack(e,sk.knock);
     if(sk.burn){e.burn=sk.burn.t;e.burnDps=sk.burn.dps*state.wv.atkK;e.burnBy=T0;}
     if(sh.crit)floatText(e.x,e.y-28,'치명타!','#d99a00');
@@ -1710,8 +1731,9 @@ function launch(){
   state.shield=state.towers.reduce((s,t)=>s+shieldOf(t),0);
   state.towers.forEach(t=>t.cd=0);
   renderPanel();
-  state.wv=waveFor(state.wave);state.denTurn=0;state.rshots=[];state.riftQ=riftQueue(state.wv);state.rclock=1.2;
-  banner('WAVE '+state.wave+' · 밤',(state.wave%5===0?'👑 검은 왕이 나타나요 · ':'')+'몬스터 '+(state.wv.count+state.riftQ.length)+'마리가 '+waveDens(state.wave).map(d=>DENS[d].name).join(' · ')+(state.rifts.length?' · 🌀 '+state.rifts.length+'곳':'')+'에서 와요');
+  if(state.emerg?.phase==='alert')state.emerg.rift.emergency=false;state.emerg={phase:'done'};
+  state.wv=waveFor(state.wave);state.denTurn=0;state.rshots=[];state.riftQ=riftQueue(state.wv).concat(state.dayQ.map(q=>({...q})));state.dayQ=[];state.rclock=1.2;
+  banner('WAVE '+state.wave+' · 밤',(state.wave%5===0?'👑 보스 '+bossesFor(state.wave).map(b=>MONSTERS[b].name).join('·')+' 등장 · ':'')+'몬스터 '+(state.wv.count+state.riftQ.length)+'마리가 '+waveDens(state.wave).map(d=>DENS[d].name).join(' · ')+(state.rifts.length?' · 🌀 '+state.rifts.length+'곳':'')+'에서 와요');
   message('🌙 밤이 되었어요. 타워가 사거리 안의 몬스터를 자동으로 공격해요. 걸어 다니며 글자를 더 모아도 돼요.');
 }
 function waveCleared(){
@@ -1726,7 +1748,7 @@ function waveCleared(){
   if(wasLocked){state.round++;paintFog(state.round);}
   const b=bundleIdx();populate(b);const added=refillRack();makeQuests();
   state.rshots=[];state.riftQ=[];for(const r of state.rifts){r.max=Math.round(r.max*1.15);r.hp=r.max;}
-  const oldRifts=state.rifts.length,newRifts=spawnRifts();
+  const oldRifts=state.rifts.length,newRifts=spawnRifts();state.dayW=null;state.dayQ=[];planEmergency();
   if(newRifts||oldRifts)setTimeout(()=>{if(state.mode!=='explore')return;if(newRifts&&!state.riftSeen){state.riftSeen=true;banner('🌀 균열이 생겼어요','근처에 타워를 지어 낮 동안 부수세요');}
     message('🌀 '+(newRifts?'새 균열·굴이 <b>'+newRifts+'곳</b> 생겼어요. ':'')+'남은 균열·굴 <b>'+state.rifts.length+'곳</b>: 근처에 타워를 지으면 낮 동안 자동으로 공격해요. 밤까지 남아 있으면 그곳에서도 몬스터가 나와요!');},6400);
   setTimeout(()=>saveGame(true),50);
@@ -1740,7 +1762,7 @@ function waveCleared(){
 }
 function bestWave(){try{return +localStorage.getItem('ww-best')||0;}catch{return 0;}}
 function saveBest(n){try{if(n>bestWave())localStorage.setItem('ww-best',n);}catch{}}
-function lose(){clearSave();state.riftQ=[];state.rshots=[];state.shots=[];state.rings=[];state.zaps=[];const survived=state.wave-1,best=Math.max(bestWave(),survived);state.mode='lost';state.enemies=[];renderPanel();
+function lose(){clearSave();state.riftQ=[];state.dayQ=[];state.emerg=null;state.rshots=[];state.shots=[];state.rings=[];state.zaps=[];const survived=state.wave-1,best=Math.max(bestWave(),survived);state.mode='lost';state.enemies=[];renderPanel();
   banner('기지가 무너졌어요','WAVE '+survived+'까지 막았어요 · 최고 기록 '+best);
   message('💥 기지가 무너졌어요. <b>WAVE '+survived+'</b>까지 막았고(최고 기록 '+best+'), 익힌 단어는 <b>'+state.seen.size+'개</b>예요. ↻ 처음부터를 눌러 다시 도전해요.');}
 
@@ -1798,8 +1820,8 @@ function riftQueue(w){
   return mix(q);
 }
 function drawRift(r){
-  const x=r.x,y=r.y,night=state.mode==='fight',p=.5+Math.sin(time*(night?6:3)+r.seed*9)*.5,hit=r.flash>0;
-  const glow=ctx.createRadialGradient(x,y-6,2,x,y-6,46);glow.addColorStop(0,'rgba(150,90,255,'+(.35+p*.25)+')');glow.addColorStop(1,'rgba(150,90,255,0)');
+  const x=r.x,y=r.y,night=state.mode==='fight',em=r.emergency,p=.5+Math.sin(time*(night||em?7:3)+r.seed*9)*.5,hit=r.flash>0,gc=em?'255,50,80':'150,90,255';
+  const glow=ctx.createRadialGradient(x,y-6,2,x,y-6,em?64:46);glow.addColorStop(0,'rgba('+gc+','+(.35+p*.3)+')');glow.addColorStop(1,'rgba('+gc+',0)');
   ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(x,y-4,46,30,0,0,7);ctx.fill();
   if(r.kind==='burrow'){
     ctx.fillStyle='#00000030';ctx.beginPath();ctx.ellipse(x+2,y+8,26,9,0,0,7);ctx.fill();
@@ -1810,17 +1832,17 @@ function drawRift(r){
     ctx.fillStyle='#ff4655';ctx.globalAlpha=.6+p*.4;ctx.beginPath();ctx.arc(x-4,y-1,1.6,0,7);ctx.arc(x+4,y-1,1.6,0,7);ctx.fill();ctx.globalAlpha=1;
   }else{
     const pts=[];for(let i=0;i<=7;i++){const k=i/7;pts.push([x+(hash(r.tx,i,91)-.5)*16*(1-Math.abs(k-.5)),y+10-k*44]);}
-    ctx.save();ctx.shadowColor='#a86bff';ctx.shadowBlur=14+p*10;ctx.fillStyle=hit?'#7a3ad8':'#1b1030';
+    ctx.save();ctx.shadowColor=em?'#ff3d5a':'#a86bff';ctx.shadowBlur=14+p*10;ctx.fillStyle=hit?(em?'#d82a4a':'#7a3ad8'):'#1b1030';
     ctx.beginPath();pts.forEach(([px,py],i)=>{const wdt=7*Math.sin(Math.PI*i/7)+1;i?ctx.lineTo(px+wdt,py):ctx.moveTo(px,py);});
     for(let i=pts.length-1;i>=0;i--){const [px,py]=pts[i],wdt=7*Math.sin(Math.PI*i/7)+1;ctx.lineTo(px-wdt,py);}ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#c9a2ff';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+    ctx.strokeStyle=em?'#ff8a9a':'#c9a2ff';ctx.lineWidth=2;ctx.stroke();ctx.restore();
     ctx.strokeStyle='rgba(201,162,255,'+(.4+p*.4)+')';ctx.lineWidth=1.5;for(let i=1;i<7;i+=2){const [px,py]=pts[i];ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+(i%4?14:-14),py-6+hash(i,r.ty,5)*8);ctx.stroke();}
     for(let i=0;i<3;i++){const a=time*1.4+i*2.1+r.seed*6;ctx.fillStyle='#d9c2ff';ctx.globalAlpha=.5+.5*Math.sin(time*4+i);ctx.fillRect(x+Math.cos(a)*18-1.5,y-16+Math.sin(a)*12-1.5,3,3);}ctx.globalAlpha=1;
   }
   // hp bar + label
-  const bw=48,f=Math.max(0,r.hp/r.max);ctx.fillStyle='#1b262ad0';roundRect(ctx,x-bw/2-1,y-52,bw+2,7,3);ctx.fill();ctx.fillStyle='#b07cff';roundRect(ctx,x-bw/2,y-51,bw*f,5,2.5);ctx.fill();
+  const bw=48,f=Math.max(0,r.hp/r.max);ctx.fillStyle='#1b262ad0';roundRect(ctx,x-bw/2-1,y-52,bw+2,7,3);ctx.fill();ctx.fillStyle=em?'#ff3d5a':'#b07cff';roundRect(ctx,x-bw/2,y-51,bw*f,5,2.5);ctx.fill();
   ctx.font='700 11px "Gothic A1",system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineWidth=3.5;ctx.strokeStyle='#fff';
-  const lab='🌀 '+riftName(r)+' '+Math.ceil(r.hp);ctx.strokeText(lab,x,y-57);ctx.fillStyle='#5a2a9a';ctx.fillText(lab,x,y-57);
+  const lab=(em?'🚨 비상 '+Math.ceil(state.emerg?.left||0)+'초 · ':'🌀 '+riftName(r)+' ')+Math.ceil(r.hp);ctx.strokeText(lab,x,y-57);ctx.fillStyle=em?'#c91a3a':'#5a2a9a';ctx.fillText(lab,x,y-57);
   const P=state.player;
   if(state.mode==='explore'&&Math.hypot(P.x-x,P.y-y)<260&&!state.towers.some(t=>words[t.word].damage&&Math.hypot(t.x-x,t.y-y)<=towerRange(t))){
     ctx.font='700 10.5px system-ui';const tip='근처에 타워를 지으면 낮에 부숴요';const tw=ctx.measureText(tip).width+12;roundRect(ctx,x-tw/2,y+18,tw,16,6);ctx.fillStyle='#3a1f66e6';ctx.fill();ctx.fillStyle='#f0e4ff';ctx.textBaseline='middle';ctx.fillText(tip,x,y+26);ctx.textBaseline='alphabetic';}
@@ -1828,6 +1850,40 @@ function drawRift(r){
 function drawRiftShot(sh){const q=Math.min(1,sh.t/sh.dur),x=sh.x+(sh.tx-sh.x)*q,y=sh.y+(sh.ty-sh.y)*q-40*4*q*(1-q)*.5;
   ctx.strokeStyle=sh.color;ctx.globalAlpha=.35;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sh.x,sh.y);ctx.lineTo(x,y);ctx.stroke();ctx.globalAlpha=1;
   ctx.font='16px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sh.icon,x,y);}
+
+// ───────────────── Emergency: a daytime rift (wave 10+) ─────────────────
+// Once each day from the 10th night on, an alarm rings and a red rift opens. Break it within 45 seconds,
+// or it bursts and monsters attack in broad daylight.
+const EMERG_TIME=45;
+function planEmergency(){state.emerg=state.wave>=10?{phase:'wait',t:18+Math.random()*30}:null;}
+function openEmergency(){
+  const dist=distanceField(),reach=reachable(state.round),P=state.player;
+  const ok=(t,strict)=>{if(t.reg>state.round||t.type!=='grass'||t.road||!reach[ix(t.x,t.y)]||t.x<3||t.y<3||t.x>W-4||t.y>H-4)return false;const d=dist[ix(t.x,t.y)];if(!(d>7&&d<22))return false;
+    const cx=t.x*T+T/2,cy=t.y*T+T/2;if(state.rifts.some(r=>Math.hypot(r.x-cx,r.y-cy)<240)||DENS.some(o=>Math.abs(o.tx-t.x)<4&&Math.abs(o.ty-t.y)<4))return false;
+    if(Math.hypot(P.x-cx,P.y-cy)>900)return false;
+    return !strict||!state.towers.some(o=>words[o.word].damage&&Math.hypot(o.x-cx,o.y-cy)<towerRange(o)+10);};
+  let cells=mix(grid.filter(t=>ok(t,true)));if(!cells.length)cells=mix(grid.filter(t=>ok(t,false)));
+  for(const c of cells){const path=riftPath(c.x,c.y,dist);if(!path)continue;
+    const max=Math.round(70+state.wave*22),r={tx:c.x,ty:c.y,x:c.x*T+T/2,y:c.y*T+T/2,hp:max,max,kind:'crack',path,flash:0,seed:hash(c.x,c.y,78),emergency:true};
+    state.rifts.push(r);state.emerg={phase:'alert',left:EMERG_TIME,rift:r};
+    sfx('hurt');state.shake=.3;banner('🚨 비상! 균열이 열려요',EMERG_TIME+'초 안에 근처에 타워를 지어 부수세요');
+    message('🚨 <b>비상 상태!</b> 빨간 균열이 열렸어요(미니맵 빨간 점). <b>'+EMERG_TIME+'초</b> 안에 근처에 타워를 지어 부수지 못하면 낮인데도 몬스터가 쏟아져요!');
+    return true;}
+  state.emerg={phase:'done'};return false;
+}
+function tickEmergency(dt){
+  const E=state.emerg;if(!E||state.mode!=='explore'||state.tut>=0)return;
+  if(E.phase==='wait'){E.t-=dt;if(E.t<=0)openEmergency();return;}
+  if(E.phase!=='alert')return;
+  if(!state.rifts.includes(E.rift)){state.emerg={phase:'done'};let got='';for(let k=0;k<2&&state.bag.length<RACK_HARD;k++){const ch=usefulLetter();state.bag.push(ch);got+=ch;}state.wood+=2;state.score+=10;
+    banner('✅ 비상 해제!','보너스 🪵+2'+(got?' · 글자 '+got.split('').join(' '):''));renderWork();return;}
+  E.left-=dt;
+  if(E.left<=0){const r=E.rift;r.emergency=false;state.emerg={phase:'erupt'};
+    const w=state.dayW=waveFor(state.wave),pool=w.list.filter(id=>!MONSTERS[id].boss),n=4+Math.floor(state.wave/5);
+    state.dayQ=Array.from({length:n},(_,i)=>({path:r.path,id:pool[(i*3+r.tx)%pool.length]}));state.dclock=.3;
+    sfx('hurt');state.shake=.5;banner('💥 균열이 터졌어요!','몬스터 '+n+'마리가 낮에 몰려와요 · 타워가 자동으로 막아요');
+    message('💥 비상 균열이 터져 몬스터 <b>'+n+'마리</b>가 기지로 와요! 타워가 낮에도 싸워요. 남은 균열은 밤에도 몬스터를 내보내니 꼭 부수세요.');}
+}
 
 // ───────────────── Local save ─────────────────
 // The day (explore) state is saved to this browser every few seconds and at every morning.
@@ -1843,11 +1899,11 @@ function snapshot(){
     quests:S.quests.map(q=>({id:q.id,n:q.n,done:q.done})),
     stones:S.stones.map(o=>({x:o.x,y:o.y,word:o.word,round:o.round,found:o.found})),chests:S.chests.map(o=>({x:o.x,y:o.y,wood:o.wood})),
     ground:S.ground.map(o=>({x:o.x,y:o.y,char:o.char,seed:o.seed})),
-    stumps:grid.filter(t=>t.stump).map(t=>ix(t.x,t.y)),riftSeen:!!S.riftSeen,rifts:S.rifts.map(r=>({tx:r.tx,ty:r.ty,hp:Math.round(r.hp),max:r.max,kind:r.kind})),player:{x:Math.round(S.player.x),y:Math.round(S.player.y),face:S.player.face}};
+    stumps:grid.filter(t=>t.stump).map(t=>ix(t.x,t.y)),riftSeen:!!S.riftSeen,emergDone:!S.emerg||S.emerg.phase!=='wait',rifts:S.rifts.map(r=>({tx:r.tx,ty:r.ty,hp:Math.round(r.hp),max:r.max,kind:r.kind})),player:{x:Math.round(S.player.x),y:Math.round(S.player.y),face:S.player.face}};
 }
 function flashSave(){const el=$('saveTag');if(!el)return;el.textContent='💾 저장됨';el.classList.add('on');clearTimeout(saveTagTimer);saveTagTimer=setTimeout(()=>{el.classList.remove('on');el.textContent='💾 자동 저장';},1600);}
 function saveGame(force){
-  if(!state||state.mode!=='explore'||state.tut>=0||(!state.towers.length&&state.wave===1&&!state.seen.size))return;
+  if(!state||state.mode!=='explore'||state.tut>=0||state.enemies.length||state.dayQ.length||state.emerg?.phase==='alert'||(!state.towers.length&&state.wave===1&&!state.seen.size))return;
   try{const d=JSON.stringify(snapshot()),k=d.replace(/"at":\d+,/,'');if(!force&&k===lastSave)return;lastSave=k;localStorage.setItem(SAVE_KEY,d);flashSave();}catch{}
 }
 function readSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');return d&&d.v===1&&Array.isArray(d.towers)?d:null;}catch{return null;}}
@@ -1866,7 +1922,7 @@ function loadGame(d){
     if(!S.quests.length)makeQuests();
     for(const i of d.stumps||[]){const t=grid[i];if(t&&t.type==='tree'){t.type='grass';t.stump=true;paintStump(t);}}
     if(d.player&&canStand(d.player.x,d.player.y)){S.player.x=d.player.x;S.player.y=d.player.y;S.player.face=d.player.face||1;}
-    S.riftSeen=!!d.riftSeen;S.rshots=[];S.riftQ=[];
+    S.riftSeen=!!d.riftSeen;S.rshots=[];S.riftQ=[];S.dayQ=[];S.enemies=[];S.emerg=null;if(!d.emergDone)planEmergency();
     {const dist=distanceField();S.rifts=(d.rifts||[]).map(r=>{const path=riftPath(r.tx,r.ty,dist);return path?{tx:r.tx,ty:r.ty,x:r.tx*T+T/2,y:r.ty*T+T/2,hp:r.hp,max:r.max,kind:r.kind,path,flash:0,seed:hash(r.tx,r.ty,77)}:null;}).filter(Boolean);}
     paintFog(S.round);
     if(S.tut>=0)tutEnd();else tutShow();
@@ -1926,7 +1982,8 @@ function update(dt){
   for(let i=state.chests.length-1;i>=0;i--){const c=state.chests[i];if(Math.hypot(c.x-P.x,c.y-P.y)<32){state.chests.splice(i,1);state.wood+=c.wood;let got='';if(state.wave<=3)for(let k=0;k<2&&state.bag.length<RACK_HARD;k++){const ch=usefulLetter();state.bag.push(ch);got+=ch;}sfx('chest');burst(c.x,c.y,'#d9a865',14);floatText(c.x,c.y-24,'🪵+'+c.wood+(got?' 🔤'+got:''),'#ffd9a0');if(got)message('📦 상자에서 🪵 나무 '+c.wood+'개와 글자 <b>'+got.split('').join(' ')+'</b>를 찾았어요!');renderWork();}}
   // combat
   if(state.mode==='fight')combat(dt);
-  tickRifts(dt);
+  else if(state.mode==='explore'&&(state.enemies.length||state.dayQ.length))combat(dt,true);
+  tickRifts(dt);tickEmergency(dt);
   // fx
   state.flies=state.flies.filter(f=>{f.t+=dt;if(f.t>=f.dur){f.last&&f.last();return false;}return true;});
   state.parts=state.parts.filter(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt;return p.life>0;});
@@ -1941,17 +1998,30 @@ function update(dt){
   if(vw>W*T)cam.x=(W*T-vw)/2;if(vh>H*T)cam.y=(H*T-vh)/2;
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.add('dim');}
 }
-function combat(dt){
-  const w=state.wv,dens=waveDens(state.wave);
-  state.clock-=dt;
-  if(state.spawned<w.count&&state.clock<=0){
+function bossTick(e,dt,w,adds){
+  const m=MONSTERS[e.id];
+  if(m.ability==='summon'){e.sumT=(e.sumT??2.5)-dt;if(e.sumT<=0){e.sumT=4;for(let k=0;k<2;k++)adds.push({...makeEnemy('mote',w),x:e.x+(k?12:-12),y:e.y,path:e.path,i:e.i,ox:(Math.random()-.5)*14,oy:(Math.random()-.5)*14,wob:Math.random()*6});
+    burst(e.x,e.y,'#7a4fb0',12);floatText(e.x,e.y-36,'알이 깨졌다!','#e6d4ff');}}
+  if(m.ability==='blink'){e.blT=(e.blT??4)-dt;if(e.blT<=0&&e.i<e.path.length-8){e.blT=5;burst(e.x,e.y,'#cfd8ff',14);e.i=Math.min(e.path.length-6,e.i+7);const p=e.path[e.i];e.x=p.x;e.y=p.y;burst(e.x,e.y,'#cfd8ff',14);floatText(e.x,e.y-36,'휙!','#e8eeff');}}
+  if(m.ability==='heal'){e.hlT=(e.hlT||0)-dt;if(e.hlT<=0){e.hlT=1;let n=0;for(const o of state.enemies)if(o.hp>0&&o.hp<o.max&&Math.hypot(o.x-e.x,o.y-e.y)<120){o.hp=Math.min(o.max,o.hp+o.max*.04);n++;}
+    if(n)state.rings.push({x:e.x,y:e.y,r:120,life:.45,color:'#6fdc8c'});}}
+}
+function combat(dt,day=false){
+  const w=day?(state.dayW||(state.dayW=waveFor(state.wave))):state.wv,dens=waveDens(state.wave),adds=[];
+  if(day){state.dclock=(state.dclock||0)-dt;if(state.dayQ.length&&state.dclock<=0){const q=state.dayQ.shift(),e=makeEnemy(q.id,w);
+    if(!state.seenMon.has(q.id)){state.seenMon.add(q.id);renderDex();}
+    state.enemies.push({...e,x:q.path[0].x,y:q.path[0].y,path:q.path,i:1,ox:(Math.random()-.5)*12,oy:(Math.random()-.5)*12,wob:Math.random()*6,rift:true});
+    burst(q.path[0].x,q.path[0].y-8,'#ff3d5a',12);state.dclock=w.gap*1.2;}}
+  else state.clock-=dt;
+  if(!day&&state.spawned<w.count&&state.clock<=0){
     const den=dens[state.denTurn++%dens.length],path=PATHS[den],id=w.list[state.spawned];
     const e=makeEnemy(id,w);
-    if(!state.seenMon.has(id)){state.seenMon.add(id);renderDex();if(id!=='mote'){const m=MONSTERS[id];message('👁️ 새 몬스터 <b>'+m.name+'</b> 등장! '+m.trait+' (📖 도감에서 확인)');}}
+    if(MONSTERS[id].boss)banner('👑 '+MONSTERS[id].name,MONSTERS[id].trait.split(' · ').slice(1).join(' · '));
+    if(!state.seenMon.has(id)){state.seenMon.add(id);renderDex();if(id!=='mote'){const m=MONSTERS[id];message('👁️ 새 '+(m.boss?'보스':'몬스터')+' <b>'+m.name+'</b> 등장! '+m.trait+' (📖 도감에서 확인)');}}
     state.enemies.push({...e,x:path[0].x,y:path[0].y,path,i:1,ox:(Math.random()-.5)*14,oy:(Math.random()-.5)*14,wob:Math.random()*6});
     state.spawned++;state.clock=w.gap;
   }
-  if(state.riftQ.length){state.rclock-=dt;if(state.rclock<=0){const q=state.riftQ.shift(),e=makeEnemy(q.id,w);
+  if(!day&&state.riftQ.length){state.rclock-=dt;if(state.rclock<=0){const q=state.riftQ.shift(),e=makeEnemy(q.id,w);
     if(!state.seenMon.has(q.id)){state.seenMon.add(q.id);renderDex();}
     state.enemies.push({...e,x:q.path[0].x,y:q.path[0].y,path:q.path,i:1,ox:(Math.random()-.5)*12,oy:(Math.random()-.5)*12,wob:Math.random()*6,rift:true});
     burst(q.path[0].x,q.path[0].y-8,'#a86bff',10);state.rclock=w.gap*1.6;}}
@@ -1959,6 +2029,7 @@ function combat(dt){
   for(const e of state.enemies){
     e.slow-=dt;if(e.onFire>0)e.onFire-=dt;
     if(e.stun>0){e.stun-=dt;if(e.frozen>0)e.frozen-=dt;e.left=(e.path.length-e.i);continue;}
+    if(MONSTERS[e.id].boss)bossTick(e,dt,w,adds);
     let step=e.speed*(e.slow>0?.53:1)*(e.aura||1)*dt;
     while(step>0&&e.i<e.path.length){const p=e.path[e.i],tx=p.x+(e.i<e.path.length-3?e.ox:0),ty=p.y+(e.i<e.path.length-3?e.oy:0);
       const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);if(d<=step){e.x=tx;e.y=ty;step-=d;e.i++;}else{e.x+=dx/d*step;e.y+=dy/d*step;step=0;}}
@@ -1973,7 +2044,9 @@ function combat(dt){
   state.rings=state.rings.filter(r=>(r.life-=dt)>0);state.zaps=state.zaps.filter(z=>(z.life-=dt)>0);
   state.shots=state.shots.filter(sh=>sh.t<sh.dur+LINGER);
   state.enemies=state.enemies.filter(e=>{
-    if(e.hp<=0){e.gone=true;burst(e.x,e.y,'#c8a2ff',10);if(Math.random()<.3){let dx=e.x,dy=e.y;for(let j=e.i;j<e.path.length&&!walkable(dx,dy);j++){dx=e.path[j].x;dy=e.path[j].y;}
+    if(e.hp<=0){e.gone=true;burst(e.x,e.y,'#c8a2ff',10);
+      const sp=MONSTERS[e.id].split;if(sp){for(let k=0;k<sp;k++)adds.push({...makeEnemy('fang',w),x:e.x+(k-1)*14,y:e.y,path:e.path,i:e.i,ox:(Math.random()-.5)*14,oy:(Math.random()-.5)*14,wob:Math.random()*6});floatText(e.x,e.y-40,'갈라졌다!','#ffd48a');}
+      if(MONSTERS[e.id].boss){state.score+=20;burst(e.x,e.y,'#ff4655',30);state.shake=.35;floatText(e.x,e.y-56,'👑 '+MONSTERS[e.id].name+' 쓰러뜨림!','#ffe08a');}if(Math.random()<.3){let dx=e.x,dy=e.y;for(let j=e.i;j<e.path.length&&!walkable(dx,dy);j++){dx=e.path[j].x;dy=e.path[j].y;}
       state.ground.push({x:dx+(Math.random()-.5)*10,y:dy+(Math.random()-.5)*10,char:usefulLetter(),seed:Math.random()*6,night:true});}return false;}
     if(e.i<e.path.length&&Math.hypot(e.x-BASE.x,e.y-BASE.y)>46)return true;
     e.gone=true;
@@ -1981,7 +2054,9 @@ function combat(dt){
     else{state.hp=Math.max(0,state.hp-e.hit);state.shake=.4+e.hit*.15;state.hitFlash=.4;sfx('hurt');floatText(BASE.x,BASE.y-60,'-'+e.hit,'#ff9a83');}
     return false;
   });
+  if(adds.length)state.enemies.push(...adds);
   if(state.hp<=0){lose();return;}
+  if(day){if(!state.enemies.length&&!state.dayQ.length&&state.emerg?.phase==='erupt'){state.emerg.phase='done';state.shots=[];message('✅ 낮의 습격을 막아 냈어요! 이제 밤을 준비해요.');saveGame(true);}return;}
   if(state.spawned===w.count&&!state.riftQ.length&&!state.enemies.length)waveCleared();
 }
 
@@ -2284,7 +2359,7 @@ function drawMini(){
   mctx.setTransform(1,0,0,1,0,0);mctx.drawImage(miniBase,0,0);mctx.drawImage(miniFog,0,0);
   const s=6/T;
   if(state.mode!=='lost')waveDens(state.wave).forEach(d=>{const D=DENS[d];mctx.fillStyle='#ff6f5e';mctx.beginPath();mctx.arc(D.tx*6+3,D.ty*6+3,6,0,7);mctx.fill();});
-  state.rifts.forEach(r=>{mctx.fillStyle='#8a4fff';mctx.strokeStyle='#fff';mctx.lineWidth=1.5;mctx.beginPath();mctx.arc(r.x*s,r.y*s,5.5,0,7);mctx.fill();mctx.stroke();});
+  state.rifts.forEach(r=>{mctx.fillStyle=r.emergency?'#ff2d4a':'#8a4fff';mctx.strokeStyle='#fff';mctx.lineWidth=1.5;mctx.beginPath();mctx.arc(r.x*s,r.y*s,r.emergency?7+Math.sin(time*8)*1.5:5.5,0,7);mctx.fill();mctx.stroke();});
   mctx.fillStyle='#33407a';mctx.fillRect(BASE.x*s-7,BASE.y*s-7,14,14);mctx.fillStyle='#f28a1b';mctx.fillRect(BASE.x*s-3,BASE.y*s-12,6,6);
   state.ground.forEach(g=>{mctx.fillStyle='#fff3b0';mctx.fillRect(g.x*s-2,g.y*s-2,4,4);});
   state.stones.forEach(t=>{if(t.found)return;mctx.fillStyle='#8fe3ff';mctx.beginPath();mctx.arc(t.x*s,t.y*s,4,0,7);mctx.fill();});
@@ -2297,7 +2372,7 @@ let hudCache='';
 function drawHud(){
   const P=state.player,t=tileAt(Math.floor(P.x/T),Math.floor(P.y/T)),here=t?rounds[t.reg].name:'';
   const phase={explore:'<span class="chip">☀️ 낮 · 탐험</span>',fight:'<span class="chip night">🌙 밤 · 남은 몬스터 '+((state.wv?state.wv.count:0)-state.spawned+state.enemies.length+(state.riftQ?state.riftQ.length:0))+'</span>',cleared:'<span class="chip">🏆 방어 완료</span>',lost:'<span class="chip warn">💥 방어 실패</span>'}[state.mode];
-  const html='<span class="chip'+(state.hp<=3?' warn':'')+'">❤️ 기지 <b>'+state.hp+'</b>/'+MAX_HP+(state.shield&&state.mode==='fight'?' · 🛡️'+state.shield:'')+'</span><span class="chip">WAVE <b>'+state.wave+'</b>'+(state.wave>rounds.length?' · ♾️':'')+(UI.hud&&bestWave()?' · 최고 '+bestWave():'')+'</span>'+(UI.hud?phase:state.mode==='fight'?'<span class="chip night">🌙 '+((state.wv?state.wv.count:0)-state.spawned+state.enemies.length)+'</span>':'')+(UI.hud?'<span class="chip">🪵 <b>'+state.wood+'</b></span><span class="chip">⭐ <b>'+state.score+'</b>점</span><span class="chip">📍 '+here+'</span>':'')+'<button class="chip tog" type="button" data-tog="hud" aria-expanded="'+UI.hud+'" aria-label="상단 정보 '+(UI.hud?'접기':'펼치기')+'">'+(UI.hud?'◂ 접기':'▸ 펼치기')+'</button>';
+  const html=(state.emerg?.phase==='alert'?'<span class="chip warn">🚨 비상 · '+Math.ceil(state.emerg.left)+'초</span>':state.mode==='explore'&&(state.enemies.length||state.dayQ.length)?'<span class="chip warn">💥 낮의 습격 · '+(state.enemies.length+state.dayQ.length)+'</span>':'')+'<span class="chip'+(state.hp<=3?' warn':'')+'">❤️ 기지 <b>'+state.hp+'</b>/'+MAX_HP+(state.shield&&state.mode==='fight'?' · 🛡️'+state.shield:'')+'</span><span class="chip">WAVE <b>'+state.wave+'</b>'+(state.wave>rounds.length?' · ♾️':'')+(UI.hud&&bestWave()?' · 최고 '+bestWave():'')+'</span>'+(UI.hud?phase:state.mode==='fight'?'<span class="chip night">🌙 '+((state.wv?state.wv.count:0)-state.spawned+state.enemies.length)+'</span>':'')+(UI.hud?'<span class="chip">🪵 <b>'+state.wood+'</b></span><span class="chip">⭐ <b>'+state.score+'</b>점</span><span class="chip">📍 '+here+'</span>':'')+'<button class="chip tog" type="button" data-tog="hud" aria-expanded="'+UI.hud+'" aria-label="상단 정보 '+(UI.hud?'접기':'펼치기')+'">'+(UI.hud?'◂ 접기':'▸ 펼치기')+'</button>';
   if(html!==hudCache){hudCache=html;$('hud').innerHTML=html;placeOverlays();}
 }
 function loop(now){

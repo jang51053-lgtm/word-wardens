@@ -16,6 +16,10 @@
   --f-letter:"Barlow Condensed","Fredoka",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,.tile,.chip,a,summary,details,.tabs,.rackbar,.app{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);overflow:hidden}
@@ -419,6 +423,7 @@ details.mondex{padding:8px}
           밤을 시작하면 빨간 점선 길로 몬스터가 와요. 막아 내면 지도가 열리고 새 글자를 받아요.<br>
           두 번째 아침부터 탐험한 땅에 🌀 <b>균열·굴</b>이 생겨요. 근처에 타워를 지으면 낮 동안 자동으로 공격해 부숴요(🪵2 + 글자 1장). 밤까지 남으면 그곳에서도 몬스터가 나와요.<br>
           🚨 <b>10번째 밤부터</b>는 낮에 한 번씩 <b>비상 상태</b>가 와요. 빨간 균열을 45초 안에 부수면 보너스(🪵2 + 글자 2장), 못 부수면 낮인데도 몬스터가 몰려와요.<br>
+          🔥 <b>파워 단어</b>(REX·SOS·DEMON·SOUL…)는 저마다 기술이 있어요. 🤫 어딘가엔 <b>숨겨진 밈 단어</b>도 있대요.<br>
           여섯 지역을 되찾은 뒤에도 밤은 끝없이 이어지고, 5번째 밤마다 <b>보스</b>가 와요(검은 왕 → 군단 여왕 → 바위 거인 → 안개 유령 → 쌍머리 뱀 → 일식 군주 순서, 35번째 밤부터는 둘씩).<br>
           단어마다 뜻에 맞는 <b>✨ 기술</b>이 있고, 긴 단어일수록 타워가 크고 세요.</p></details>
       </div>
@@ -699,6 +704,7 @@ const cv=$('view'),ctx=cv.getContext('2d'),mm=$('minimap'),mctx=mm.getContext('2
 const terrain=document.createElement('canvas');terrain.width=W*T;terrain.height=H*T;
 const fog=document.createElement('canvas');fog.width=W*T;fog.height=H*T;
 const night=document.createElement('canvas');
+const LIGHT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(0,0,0,.95)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return c;})();
 const miniBase=document.createElement('canvas');miniBase.width=W*6;miniBase.height=H*6;
 const miniFog=document.createElement('canvas');miniFog.width=W*6;miniFog.height=H*6;
 const PAPER=Array(6).fill('#f3f1e6'); // one paper colour; regions read through their trees, water and labels
@@ -993,8 +999,10 @@ function review(word){const e=words[word];$('review').innerHTML='<b>'+e.icon+' '
 function renderDex(){
   const core=[...state.seen].filter(w=>!words[w].free),free=[...state.seen].filter(w=>words[w].free);
   $('dexCount').textContent='지역 단어 '+core.filter(w=>rounds.some(r=>regionWords(r).includes(w))).length+' / '+CORE_N;
-  $('freeCount').textContent=free.length+' / '+FREE_WORDS.length;
-  $('freeDex').replaceChildren(...Object.keys(FREE_CATS).map(cat=>{const all=FREE_WORDS.filter(w=>words[w].free===cat),got=all.filter(w=>state.seen.has(w)),d=document.createElement('div');d.className='skillrow'+(got.length?'':' lock');
+  $('freeCount').textContent=free.filter(w=>!words[w].meme).length+' / '+FREE_WORDS.filter(w=>!words[w].meme).length;
+  $('freeDex').replaceChildren(...Object.keys(FREE_CATS).map(cat=>{const all=FREE_WORDS.filter(w=>words[w].free===cat),got=all.filter(w=>state.seen.has(w)),d=document.createElement('div');d.className='skillrow'+(got.length||(FREE_CATS[cat].hidden&&state.found67)?'':' lock');
+    if(FREE_CATS[cat].hidden){const tags=got.map(w=>'<span class="skill">'+words[w].icon+' '+w+' '+words[w].meaning+'</span>').concat(state.found67?['<span class="skill">6️⃣7️⃣ SIX + SEVEN</span>']:[]);
+      d.innerHTML='<div class="si" style="color:'+FREE_CATS[cat].color+'">●</div><div><b>'+FREE_CATS[cat].name+'</b> '+tags.length+' / ? · '+FREE_CATS[cat].note+'<br>'+(tags.length?tags.join(''):'요즘 유행하는 말을 글자판으로 만들어 보세요. 숫자 단어 둘을 나란히 세워도 뭔가 일어날지도…')+'</div>';return d;}
     d.innerHTML='<div class="si" style="color:'+FREE_CATS[cat].color+'">●</div><div><b>'+FREE_CATS[cat].name+'</b> '+got.length+' / '+all.length+' · '+FREE_CATS[cat].note+'<br>'+(got.length?got.map(w=>'<span class="skill">'+words[w].icon+' '+w+' '+words[w].meaning+'</span>').join(''):'아직 지은 단어가 없어요.')+'</div>';return d;}));
   const items=[];
   rounds.forEach((r,i)=>{
@@ -1035,6 +1043,8 @@ const wordScore=w=>[...w].reduce((s,c)=>s+(POINTS[c]||0),0);
 // (no upgrade word, no special skill): they throw their own picture. Stats come from the spelling:
 // rarer letters hit harder, longer words reach farther. Each category leans one way.
 const FREE_CATS={
+  power:{name:'🔥 파워',color:'#e0402a',dmg:1.1,delay:.86,range:14,note:'센 느낌 단어 · 저마다 기술'},
+  meme:{name:'🤫 숨겨진 밈',color:'#ff6aa8',dmg:1.1,delay:.85,range:12,note:'찾아낸 사람만 알 수 있어요',hidden:true},
   legend:{name:'✨ 전설',color:'#8b5cf6',dmg:1.15,delay:.84,range:16,note:'특별 기술 + 반짝이는 테두리'},
   animal:{name:'동물',color:'#c98443',dmg:.9,delay:.68,range:0,note:'빠르게 공격'},
   food:{name:'음식',color:'#e06a3f',dmg:1,delay:.8,range:0,note:'고른 능력'},
@@ -1137,6 +1147,66 @@ for(const [w,meaning,icon,,color,sk,extra] of LEGEND){
   words[w]=tower(meaning,icon,'✨ 전설 단어 · '+sk.icon+' '+sk.name+': '+sk.desc,color,dmg,range,c.delay,{free:'legend',legend:true,...(extra||{})});
   FREE_WORDS.push(w);
 }
+
+// ───────────────── Power words (30) & hidden meme words ─────────────────
+// Power words: short words kids like (REX, SOS, DEMON…). Some were plain free words before (FROG, SNAKE…) and now get a skill.
+// Meme words are hidden: they are not listed anywhere until a player spells one.
+// [word, meaning, icon, attack style, color, skill, extras{noAttack, shield, delay, dmgK}]
+const POWER=[
+  ['REX','티라노','🦖','charge','#6a8a3a',{icon:'🦖',name:'공룡 한입',desc:'30% 확률로 2.5배 피해.',crit:{p:.3,m:2.5}}],
+  ['RED','빨강','🔴','laser','#e03a3a',{icon:'🔴',name:'빨간 열기',desc:'쉬지 않고 쏠수록 빨라져요(최대 +60%).',ramp:.6}],
+  ['SOUL','영혼','👻','moonbeam','#9a8ae8',{icon:'💜',name:'영혼 흡수',desc:'적을 쓰러뜨리면 15% 확률로 기지 체력 +1.',soul:.15}],
+  ['SOS','구조 신호','🆘','beam','#e84a3a',{icon:'🆘',name:'긴급 구조',desc:'기지 체력이 낮을수록 강해져요(최대 피해 2배).',clutch:1}],
+  ['DEMON','악마','😈','flame','#a8203a',{icon:'😈',name:'지옥불',desc:'맞은 적이 4초 동안 초당 6씩 타요.',burn:{dps:6,t:4}}],
+  ['SAVE','구하다','💾','toss','#3a8ad8',{icon:'💾',name:'세이브 포인트',desc:'웨이브마다 기지 피해 2번을 막고, 밤을 막으면 기지 체력 +1.',healWave:1},{noAttack:true,shield:2}],
+  ['REAL','진짜','✅','bolt','#2fa86a',{icon:'✅',name:'진짜 피해',desc:'갑옷을 무시하고, 20% 확률로 2배 피해.',armorPierce:true,crit:{p:.2,m:2}}],
+  ['WAR','전쟁','⚔️','cannon','#8a5a3a',{icon:'⚔️',name:'총공격',desc:'한 번에 적 셋을 공격해요.',multi:3}],
+  ['BAD','나쁜','👎','moonbeam','#6a4a7a',{icon:'💢',name:'약점 만들기',desc:'맞은 적이 3초 동안 모든 피해를 30% 더 받아요.',weaken:3}],
+  ['FROG','개구리','🐸','fish','#4aaa4a',{icon:'🐸',name:'혀 공격',desc:'적을 4초 동안 적시고, 25% 확률로 0.5초 기절.',wet:4,stun:{p:.25,t:.5}}],
+  ['SNAKE','뱀','🐍','jet','#5a9a3a',{icon:'🐍',name:'독니',desc:'맞은 적이 5초 동안 초당 4씩 아파요.',burn:{dps:4,t:5}}],
+  ['BOOM','쾅','💥','boulder','#f07a2a',{icon:'💥',name:'대폭발',desc:'넓은 범위의 적이 함께 다쳐요.',splash:52},{delay:1.3}],
+  ['ZAP','찌릿','⚡','storm','#f0c020',{icon:'⚡',name:'전기 사슬',desc:'번개가 가까운 적 3마리에게 튀어요.',chain:3}],
+  ['BOSS','대장','👊','beam','#c0392b',{icon:'📢',name:'대장의 지휘',desc:'5칸 안 다른 타워의 공격 간격을 12% 줄여요.',buff:.88}],
+  ['EVIL','사악한','👿','moonbeam','#5a2a6a',{icon:'👿',name:'보스 사냥',desc:'보스에게 1.8배 피해.',vs:{ids:BOSS_ORDER,m:1.8}}],
+  ['RAGE','분노','😡','flame','#e0402a',{icon:'😡',name:'폭주',desc:'쉬지 않고 쏠수록 빨라져요(최대 +80%).',ramp:.8}],
+  ['HEAL','치료하다','💚','sunray','#4ac07a',{icon:'💚',name:'치유의 빛',desc:'밤을 막아 낼 때마다 기지 체력 +2.',healWave:2},{noAttack:true}],
+  ['SKULL','해골','💀','moonbeam','#b8b0a0',{icon:'💀',name:'공포',desc:'30% 확률로 적을 0.6초 얼어붙게 해요.',stun:{p:.3,t:.6}}],
+  ['BONE','뼈','🦴','toss','#d8ccb0',{icon:'🦴',name:'뼈다귀 두 개',desc:'한 번에 적 둘을 맞혀요.',multi:2}],
+  ['CLAW','발톱','🐾','charge','#8a6a5a',{icon:'🐾',name:'연속 할퀴기',desc:'같은 적을 계속 치면 피해가 12%씩(최대 +60%) 커져요.',combo:.12}],
+  ['BEAST','야수','🐗','charge','#7a4a2a',{icon:'🐗',name:'야수의 일격',desc:'25% 확률로 2.5배 피해.',crit:{p:.25,m:2.5}}],
+  ['WOLF','늑대','🐺','charge','#7a8494',{icon:'🐺',name:'무리 사냥',desc:'한 번에 적 둘을 공격해요.',multi:2}],
+  ['SHARK','상어','🦈','jet','#4a7aa8',{icon:'🦈',name:'피 냄새',desc:'젖은 적에게 1.8배 피해.',vsWet:1.8}],
+  ['FIGHT','싸우다','🥊','thump','#d8403a',{icon:'🥊',name:'펀치',desc:'맞은 적을 길 뒤쪽으로 밀어내요.',knock:24}],
+  ['ARMY','군대','🪖','bolt','#5a6a3a',{icon:'🪖',name:'일제 사격',desc:'한 번에 적 넷을 공격해요.',multi:4}],
+  ['BLADE','칼날','🗡️','bolt','#8a98a8',{icon:'🗡️',name:'베어 가르기',desc:'지나는 길의 적에게도 60% 피해.',pierce:.6}],
+  ['POISON','독','☠️','jet','#7ac03a',{icon:'☠️',name:'맹독',desc:'맞은 적이 5초 동안 초당 7씩 아파요.',burn:{dps:7,t:5}}],
+  ['STORM','폭풍','⛈️','storm','#4a6ad8',{icon:'⛈️',name:'폭풍 사슬',desc:'번개가 가까운 적 3마리에게 튀어요.',chain:3}],
+  ['SPEED','속도','💨','wind','#3ac0d8',{icon:'💨',name:'초고속',desc:'아주 빠르게 쏴요.'},{delay:.32}],
+  ['TRAP','함정','🪤','thump','#a08050',{icon:'🪤',name:'덫',desc:'2칸 안의 적이 50% 느려져요.',slowAura:{r:80,k:.5}}]
+];
+const MEME=[
+  ['SIXSEVEN','식스세븐 (6-7)','🤷','toss','#ffb020',{icon:'🤷',name:'6-7!',desc:'6번째·7번째 공격마다 피해 ×1.67.',sixseven:true}],
+  ['AURA','오라','✨','sunray','#b08aff',{icon:'✨',name:'+1000 오라',desc:'적을 쓰러뜨릴 때마다 피해 +2%(최대 2배).',auraFarm:true}],
+  ['TUNG','퉁퉁퉁 사후르','🪵','thump','#b07a4a',{icon:'🪵',name:'퉁! 퉁! 퉁!',desc:'35% 확률로 적을 0.8초 기절시켜요.',stun:{p:.35,t:.8}}],
+  ['TRALALERO','트랄랄레로 트랄랄라','🦈','jet','#3a9ad8',{icon:'👟',name:'운동화 상어',desc:'빠르게 쏘고, 지나는 길의 적에게도 60% 피해.',pierce:.6},{delay:.5}],
+  ['BOMBARDIRO','봄바르디로 크로코딜로','🐊','boulder','#5a7a4a',{icon:'✈️',name:'폭격',desc:'아주 넓은 범위의 적이 함께 다쳐요.',splash:62}],
+  ['CAPPUCCINO','발레리나 카푸치나','☕','ring','#c08a6a',{icon:'🩰',name:'빙글빙글',desc:'3번째 공격마다 사거리 안의 모든 적을 맞혀요.',nth:3}],
+  ['BRUH','브루','😐','ring','#8a8a8a',{icon:'😐',name:'브루…',desc:'20% 확률로 적이 멍해져요(1초 기절).',stun:{p:.2,t:1}}],
+  ['RIZZ','리즈','😎','beam','#ff6aa8',{icon:'😎',name:'매력 발산',desc:'맞은 적이 반해서 뒤로 물러나요.',knock:26}],
+  ['NOOB','뉴비','🐣','toss','#e8c030',{icon:'🐣',name:'성장형',desc:'처음엔 약하지만 밤을 버틸 때마다 피해 +15%(최대 4배).',grow:.15},{dmgK:.6}],
+  ['CHILL','칠가이','😌','shard','#7ac8e8',{icon:'😌',name:'느긋함',desc:'2칸 반 안의 적이 40% 느려져요.',slowAura:{r:100,k:.6}}],
+  ['OMG','오마이갓','😱','star','#ff8a3a',{icon:'😱',name:'깜짝!',desc:'35% 확률로 2배 피해.',crit:{p:.35,m:2}}],
+  ['LOL','롤 (ㅋㅋㅋ)','😂','toss','#f0c030',{icon:'😂',name:'ㅋㅋㅋ',desc:'한 번에 적 둘을 맞혀요.',multi:2}]
+];
+function addSpecial(list,cat,label){const c=FREE_CATS[cat];
+  for(const [w,meaning,icon,,color,sk,ex] of list){const old=words[w];
+    if(old&&(!old.free||old.legend||old.free===cat))continue;
+    if(old){const i=FREE_WORDS.indexOf(w);if(i>=0)FREE_WORDS.splice(i,1);}
+    const x=ex||{},dmg=x.noAttack?0:Math.round((5+wordScore(w)*.75)*c.dmg*(x.dmgK||1)*10)/10,range=x.noAttack?0:Math.round(118+Math.min(w.length,8)*13+c.range),delay=x.noAttack?0:(x.delay||c.delay);
+    const extras={free:cat,[cat]:true};if(x.shield)extras.shield=x.shield;
+    words[w]=tower(meaning,icon,label+' · '+sk.icon+' '+sk.name+': '+sk.desc,color,dmg,range,delay,extras);FREE_WORDS.push(w);}
+}
+addSpecial(POWER,'power','🔥 파워 단어');addSpecial(MEME,'meme','🤫 숨겨진 밈');
 
 function drawRackLetter(){const pool=regionWords(curBundle()).join('');return Math.random()<.3?pool[(Math.random()*pool.length)|0]:FREQ[(Math.random()*FREQ.length)|0];}
 // Every refill seeds the missing letters of one featured word, so the board always holds at least one real word.
@@ -1559,7 +1629,10 @@ function finishWord(word){const pts=wordScore(word);state.score+=pts;questEvent(
 function placeTower(r,word){
   if(!pick(word))return;consume(word);
   const nt={x:r.x,y:r.y,tx:r.t.x,ty:r.t.y,word,mod:null,cd:0,born:time,flash:0};nt.water=waterNear(nt);state.towers.push(nt);
-  nt.born=time+flyWord(word,r.x,r.y,()=>{burst(r.x,r.y-10,words[word].color,22);if(words[word].legend){burst(r.x,r.y-18,'#ffd54a',30);state.rings.push({x:r.x,y:r.y,r:110,life:.45,color:'#ffcf4a'});setTimeout(()=>state.rings.push({x:r.x,y:r.y,r:70,life:.45,color:'#fff0a8'}),180);banner('✨ 전설 단어 · '+word,words[word].meaning+' — '+SKILL[word].icon+' '+SKILL[word].name);}state.rings.push({x:r.x,y:r.y,r:60,life:.45,color:words[word].color});sfx('build');});nt.cd=nt.born-time;
+  nt.born=time+flyWord(word,r.x,r.y,()=>{burst(r.x,r.y-10,words[word].color,22);if(words[word].legend){burst(r.x,r.y-18,'#ffd54a',30);state.rings.push({x:r.x,y:r.y,r:110,life:.45,color:'#ffcf4a'});setTimeout(()=>state.rings.push({x:r.x,y:r.y,r:70,life:.45,color:'#fff0a8'}),180);banner('✨ 전설 단어 · '+word,words[word].meaning+' — '+SKILL[word].icon+' '+SKILL[word].name);}state.rings.push({x:r.x,y:r.y,r:60,life:.45,color:words[word].color});sfx('build');
+    if(words[word].meme){burst(r.x,r.y-18,'#ff6aa8',30);banner('🤫 숨겨진 밈 발견! '+word,words[word].meaning+' — '+SKILL[word].icon+' '+SKILL[word].name);}
+    else if(words[word].power)banner('🔥 파워 단어 · '+word,words[word].meaning+' — '+SKILL[word].icon+' '+SKILL[word].name);
+    if(is67(word)&&pair67(nt)){burst(r.x,r.y-18,'#ffb020',30);floatText(r.x,r.y-60,'6️⃣7️⃣!!','#ffb020');banner('🤫 숨겨진 밈 · 6-7!','SIX와 SEVEN이 가까이 모여 둘 다 피해 ×1.67');state.found67=true;}});nt.cd=nt.born-time;
   finishWord(word);
   const mods=modsFor(word);
   message(words[word].icon+' <b>'+word+'</b>('+words[word].meaning+') 타워를 세웠어요!'+(SKILL[word]?' 기술 <b>'+SKILL[word].icon+' '+SKILL[word].name+'</b> — '+SKILL[word].desc:'')+(SKILL[word]?.nearWater?(nt.water?' 💧 물가 보너스가 붙었어요!':' (물에서 멀어 보너스가 없어요)'):'')+(mods.length?' · 어울리는 강화: '+mods.join(' · '):''));
@@ -1588,8 +1661,8 @@ function applyMod(t,word){
   finishWord(word);discover(comboOfMod(t.word,word));
   message(words[word].icon+' <b>'+word+' '+t.word+'</b> 완성! ('+words[word].meaning+' '+words[t.word].meaning+') '+words[word].effect);
 }
-function burst(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*7,s=40+Math.random()*120;state.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:.6+Math.random()*.4,color,size:2+Math.random()*3});}}
-function floatText(x,y,text,color){state.texts.push({x,y,text,color,life:1.3});}
+function burst(x,y,color,n){const room=(lowFx?160:360)-state.parts.length;if(room<=0)return;n=Math.min(n,room);for(let i=0;i<n;i++){const a=Math.random()*7,s=40+Math.random()*120;state.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:.6+Math.random()*.4,color,size:2+Math.random()*3});}}
+function floatText(x,y,text,color){if(state.texts.length>=(lowFx?18:40))state.texts.shift();state.texts.push({x,y,text,color,life:1.3});}
 
 // ───────────────── Word skills ─────────────────
 // After the Towers of Babble notes: a word's MEANING shapes how its tower behaves, and longer words build stronger towers.
@@ -1621,6 +1694,8 @@ const SKILL={
   SHIELD:{icon:'🛡️',name:'튼튼한 방패',desc:'밤마다 기지 피해를 세 번 막아요.'}
 };
 for(const [w,,,,,sk] of LEGEND)if(words[w]?.legend)SKILL[w]=sk;
+for(const [w,,,,,sk] of POWER)if(words[w]?.power)SKILL[w]=sk;
+for(const [w,,,,,sk] of MEME)if(words[w]?.meme)SKILL[w]=sk;
 for(const [w,,,,,,,,sk] of EXTRA)if(sk)SKILL[w]=sk;
 const lenK=w=>words[w].damage?1+.08*(w.length-4):1;             // longer words hit harder (4 letters = ×1.00)
 const hasTwin=w=>/(.)\1/.test(w);                               // double letters (TREE, BELL, WALL): echo
@@ -1646,7 +1721,12 @@ function pushBack(e,px){
     if(d<=px){e.x=p.x;e.y=p.y;px-=d;e.i--;}else{e.x+=dx/d*px;e.y+=dy/d*px;px=0;}}
 }
 function segDist(px,py,ax,ay,bx,by){const vx=bx-ax,vy=by-ay,l=vx*vx+vy*vy||1,t=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/l));return Math.hypot(px-ax-vx*t,py-ay-vy*t);}
-function credit(t,e,raw,pierceArmor){const d=raw*(pierceArmor?1:1-e.armor),real=Math.max(0,Math.min(e.hp,d));if(t)t.dmgDealt=(t.dmgDealt||0)+real;e.hp-=d;}
+function credit(t,e,raw,pierceArmor){const was=e.hp,d=raw*(e.weak>0?1.3:1)*(pierceArmor?1:1-e.armor),real=Math.max(0,Math.min(e.hp,d));if(t)t.dmgDealt=(t.dmgDealt||0)+real;e.hp-=d;if(t&&was>0&&e.hp<=0)onKill(t,e);}
+function onKill(t,e){t.kills=(t.kills||0)+1;const k=SKILL[t.word];if(!k)return;
+  if(k.soul&&state.hp<MAX_HP&&Math.random()<k.soul){state.hp++;floatText(BASE.x,BASE.y-70,'💜 ❤️+1','#c8b8ff');}
+  if(k.auraFarm&&Math.random()<.3)floatText(e.x,e.y-30,'+1000 aura','#c8a0ff');}
+const is67=w=>w==='SIX'||w==='SEVEN';
+function pair67(t){const o=t.word==='SIX'?'SEVEN':'SIX';return state.towers.some(x=>x!==t&&x.word===o&&Math.hypot(x.x-t.x,x.y-t.y)<=PAIR_R);}
 // One tower attack → one or more shots. Returns false when nothing is in range.
 function fireTower(t,w,dt){
   const ef=words[t.word],sk=skillOf(t),bonus=words[t.mod]?.bonus||{},L=lvStat(t);
@@ -1660,6 +1740,11 @@ function fireTower(t,w,dt){
   t.shots=(t.shots||0)+1;
   const ring=sk.nth&&t.shots%sk.nth===0,targets=ring?inRange:inRange.slice(0,sk.multi||1);
   if(sk.combo){t.combo=t.lastTarget===targets[0]?Math.min(5,(t.combo||0)+1):0;t.lastTarget=targets[0];dmg*=1+sk.combo*t.combo;}
+  if(sk.clutch)dmg*=1+sk.clutch*(1-state.hp/MAX_HP);
+  if(sk.grow)dmg*=1+Math.min(3,(t.age||0)*sk.grow);
+  if(sk.auraFarm)dmg*=1+Math.min(1,(t.kills||0)*.02);
+  if(sk.sixseven){const c=t.shots%7;if(c===6||c===0){dmg*=1.67;floatText(t.x+(c?-10:10),t.y-58,c?'6️⃣':'7️⃣','#ffb020');}}
+  if(is67(t.word)&&pair67(t)){dmg*=1.67;if(t.shots%5===0)floatText(t.x,t.y-58,'6-7!','#ffb020');}
   for(const target of targets){
     let d=dmg,crit=false;
     if(sk.crit&&Math.random()<sk.crit.p){d*=sk.crit.m;crit=true;}
@@ -1681,6 +1766,7 @@ function landShot(sh){
     credit(T0,e,dm,sk.armorPierce);
     if(sh.slow)e.slow=Math.max(e.slow,sh.slow*(1-e.slowRes));
     if(sk.wet)e.wet=Math.max(e.wet||0,sk.wet);
+    if(sk.weaken)e.weak=Math.max(e.weak||0,sk.weaken);
     if(!main)return;
     const boss=MONSTERS[e.id].boss;
     const imm=MONSTERS[e.id].immune;
@@ -1739,6 +1825,7 @@ function launch(){
 function waveCleared(){
   const harvested=state.towers.reduce((s,t)=>s+harvestOf(t),0);
   state.shots=[];state.rings=[];state.zaps=[];
+  state.towers.forEach(t=>t.age=(t.age||0)+1);
   const heal=Math.min(MAX_HP-state.hp,state.towers.reduce((s,t)=>s+(SKILL[t.word]?.healWave||0),0));if(heal>0){state.hp+=heal;setTimeout(()=>floatText(BASE.x,BASE.y-70,'🌈 ❤️+'+heal,'#e25fa9'),600);}
   state.wood+=harvested;state.repaired=false;
   sfx('clear');
@@ -1802,7 +1889,7 @@ function tickRifts(dt){
     }
   }
   state.rshots=state.rshots.filter(sh=>{sh.t+=dt;if(sh.t<sh.dur)return true;const r=sh.rift;
-    if(r.hp>0&&state.rifts.includes(r)){r.hp-=sh.dmg;r.flash=.15;burst(sh.tx,sh.ty,sh.color,5);floatText(r.x+(Math.random()-.5)*20,r.y-34,'-'+Math.round(sh.dmg),'#e6d4ff');if(r.hp<=0)breakRift(r);}
+    if(r.hp>0&&state.rifts.includes(r)){r.hp-=sh.dmg;r.flash=.15;burst(sh.tx,sh.ty,sh.color,5);if(Math.random()<.35)floatText(r.x+(Math.random()-.5)*20,r.y-34,'-'+Math.round(sh.dmg),'#e6d4ff');if(r.hp<=0)breakRift(r);}
     return false;});
 }
 function breakRift(r){
@@ -1816,7 +1903,7 @@ function breakRift(r){
 }
 function riftQueue(w){
   const pool=w.list.filter(id=>!MONSTERS[id].boss),q=[];
-  for(const r of state.rifts){const n=2+Math.floor(state.wave/4)+(r.kind==='burrow'?0:1);for(let i=0;i<n;i++)q.push({path:r.path,id:pool[(i+r.tx)%pool.length],r});}
+  for(const r of state.rifts){const n=Math.min(6,2+Math.floor(state.wave/6)+(r.kind==='burrow'?0:1));for(let i=0;i<n;i++)q.push({path:r.path,id:pool[(i+r.tx)%pool.length],r});}
   return mix(q);
 }
 function drawRift(r){
@@ -1894,7 +1981,7 @@ function snapshot(){
   return {v:1,at:Date.now(),round:S.round,wave:S.wave,hp:S.hp,rackSize:S.rackSize,score:S.score,wood:S.wood,bag:S.bag,
     repaired:S.repaired,modified:S.modified,hint:S.hint,cFilter:S.cFilter,
     seen:[...S.seen],found:[...S.found],combos:[...S.combos],practiced:[...S.practiced],seenMon:[...S.seenMon],
-    towers:S.towers.map(t=>({x:t.x,y:t.y,tx:t.tx,ty:t.ty,word:t.word,mod:t.mod,lv:t.lv||1,dmgDealt:Math.round(t.dmgDealt||0)})),
+    towers:S.towers.map(t=>({x:t.x,y:t.y,tx:t.tx,ty:t.ty,word:t.word,mod:t.mod,lv:t.lv||1,dmgDealt:Math.round(t.dmgDealt||0),age:t.age||0,kills:t.kills||0})),found67:!!S.found67,
     links:S.links.map(([a,b,n])=>[ti(a),ti(b),n]).filter(l=>l[0]>=0&&l[1]>=0),
     quests:S.quests.map(q=>({id:q.id,n:q.n,done:q.done})),
     stones:S.stones.map(o=>({x:o.x,y:o.y,word:o.word,round:o.round,found:o.found})),chests:S.chests.map(o=>({x:o.x,y:o.y,wood:o.wood})),
@@ -1916,13 +2003,13 @@ function loadGame(d){
       bag:(d.bag||[]).filter(c=>/^[A-Z]$/.test(c)),repaired:!!d.repaired,modified:!!d.modified,hint:d.hint||{},cFilter:d.cFilter||'star',
       seen:new Set((d.seen||[]).filter(w=>words[w])),found:new Set(d.found||[]),combos:new Set(d.combos||[]),practiced:new Set(d.practiced||[]),seenMon:new Set(d.seenMon||[]),
       stones:d.stones||[],chests:d.chests||[],ground:d.ground||[],mode:'explore',pending:null,seedForce:null});
-    S.towers=(d.towers||[]).filter(t=>words[t.word]).map(t=>{const o={x:t.x,y:t.y,tx:t.tx,ty:t.ty,word:t.word,mod:words[t.mod]?t.mod:null,lv:Math.min(MAX_LV,t.lv||1),cd:0,born:-9,flash:0,dmgDealt:t.dmgDealt||0};o.water=waterNear(o);return o;});
+    S.towers=(d.towers||[]).filter(t=>words[t.word]).map(t=>{const o={x:t.x,y:t.y,tx:t.tx,ty:t.ty,word:t.word,mod:words[t.mod]?t.mod:null,lv:Math.min(MAX_LV,t.lv||1),cd:0,born:-9,flash:0,dmgDealt:t.dmgDealt||0,age:t.age||0,kills:t.kills||0};o.water=waterNear(o);return o;});
     S.links=(d.links||[]).filter(([a,b])=>S.towers[a]&&S.towers[b]).map(([a,b,n])=>[S.towers[a],S.towers[b],n]);
     S.quests=(d.quests||[]).map(q=>{const base=QUESTS.find(x=>x.id===q.id);return base?{...base,n:q.n|0,done:!!q.done}:null;}).filter(Boolean);
     if(!S.quests.length)makeQuests();
     for(const i of d.stumps||[]){const t=grid[i];if(t&&t.type==='tree'){t.type='grass';t.stump=true;paintStump(t);}}
     if(d.player&&canStand(d.player.x,d.player.y)){S.player.x=d.player.x;S.player.y=d.player.y;S.player.face=d.player.face||1;}
-    S.riftSeen=!!d.riftSeen;S.rshots=[];S.riftQ=[];S.dayQ=[];S.enemies=[];S.emerg=null;if(!d.emergDone)planEmergency();
+    S.riftSeen=!!d.riftSeen;S.found67=!!d.found67;S.rshots=[];S.riftQ=[];S.dayQ=[];S.enemies=[];S.emerg=null;if(!d.emergDone)planEmergency();
     {const dist=distanceField();S.rifts=(d.rifts||[]).map(r=>{const path=riftPath(r.tx,r.ty,dist);return path?{tx:r.tx,ty:r.ty,x:r.tx*T+T/2,y:r.ty*T+T/2,hp:r.hp,max:r.max,kind:r.kind,path,flash:0,seed:hash(r.tx,r.ty,77)}:null;}).filter(Boolean);}
     paintFog(S.round);
     if(S.tut>=0)tutEnd();else tutShow();
@@ -2000,20 +2087,20 @@ function update(dt){
 }
 function bossTick(e,dt,w,adds){
   const m=MONSTERS[e.id];
-  if(m.ability==='summon'){e.sumT=(e.sumT??2.5)-dt;if(e.sumT<=0){e.sumT=4;for(let k=0;k<2;k++)adds.push({...makeEnemy('mote',w),x:e.x+(k?12:-12),y:e.y,path:e.path,i:e.i,ox:(Math.random()-.5)*14,oy:(Math.random()-.5)*14,wob:Math.random()*6});
+  if(m.ability==='summon'){e.sumT=(e.sumT??2.5)-dt;if(e.sumT<=0){e.sumT=4;if(state.enemies.length<55)for(let k=0;k<2;k++)adds.push({...makeEnemy('mote',w),x:e.x+(k?12:-12),y:e.y,path:e.path,i:e.i,ox:(Math.random()-.5)*14,oy:(Math.random()-.5)*14,wob:Math.random()*6});
     burst(e.x,e.y,'#7a4fb0',12);floatText(e.x,e.y-36,'알이 깨졌다!','#e6d4ff');}}
   if(m.ability==='blink'){e.blT=(e.blT??4)-dt;if(e.blT<=0&&e.i<e.path.length-8){e.blT=5;burst(e.x,e.y,'#cfd8ff',14);e.i=Math.min(e.path.length-6,e.i+7);const p=e.path[e.i];e.x=p.x;e.y=p.y;burst(e.x,e.y,'#cfd8ff',14);floatText(e.x,e.y-36,'휙!','#e8eeff');}}
   if(m.ability==='heal'){e.hlT=(e.hlT||0)-dt;if(e.hlT<=0){e.hlT=1;let n=0;for(const o of state.enemies)if(o.hp>0&&o.hp<o.max&&Math.hypot(o.x-e.x,o.y-e.y)<120){o.hp=Math.min(o.max,o.hp+o.max*.04);n++;}
     if(n)state.rings.push({x:e.x,y:e.y,r:120,life:.45,color:'#6fdc8c'});}}
 }
 function combat(dt,day=false){
-  const w=day?(state.dayW||(state.dayW=waveFor(state.wave))):state.wv,dens=waveDens(state.wave),adds=[];
-  if(day){state.dclock=(state.dclock||0)-dt;if(state.dayQ.length&&state.dclock<=0){const q=state.dayQ.shift(),e=makeEnemy(q.id,w);
+  const crowd=state.enemies.length>=55,w=day?(state.dayW||(state.dayW=waveFor(state.wave))):state.wv,dens=waveDens(state.wave),adds=[];
+  if(day){state.dclock=(state.dclock||0)-dt;if(state.dayQ.length&&!crowd&&state.dclock<=0){const q=state.dayQ.shift(),e=makeEnemy(q.id,w);
     if(!state.seenMon.has(q.id)){state.seenMon.add(q.id);renderDex();}
     state.enemies.push({...e,x:q.path[0].x,y:q.path[0].y,path:q.path,i:1,ox:(Math.random()-.5)*12,oy:(Math.random()-.5)*12,wob:Math.random()*6,rift:true});
     burst(q.path[0].x,q.path[0].y-8,'#ff3d5a',12);state.dclock=w.gap*1.2;}}
   else state.clock-=dt;
-  if(!day&&state.spawned<w.count&&state.clock<=0){
+  if(!day&&!crowd&&state.spawned<w.count&&state.clock<=0){
     const den=dens[state.denTurn++%dens.length],path=PATHS[den],id=w.list[state.spawned];
     const e=makeEnemy(id,w);
     if(MONSTERS[id].boss)banner('👑 '+MONSTERS[id].name,MONSTERS[id].trait.split(' · ').slice(1).join(' · '));
@@ -2021,13 +2108,13 @@ function combat(dt,day=false){
     state.enemies.push({...e,x:path[0].x,y:path[0].y,path,i:1,ox:(Math.random()-.5)*14,oy:(Math.random()-.5)*14,wob:Math.random()*6});
     state.spawned++;state.clock=w.gap;
   }
-  if(!day&&state.riftQ.length){state.rclock-=dt;if(state.rclock<=0){const q=state.riftQ.shift(),e=makeEnemy(q.id,w);
+  if(!day&&!crowd&&state.riftQ.length){state.rclock-=dt;if(state.rclock<=0){const q=state.riftQ.shift(),e=makeEnemy(q.id,w);
     if(!state.seenMon.has(q.id)){state.seenMon.add(q.id);renderDex();}
     state.enemies.push({...e,x:q.path[0].x,y:q.path[0].y,path:q.path,i:1,ox:(Math.random()-.5)*12,oy:(Math.random()-.5)*12,wob:Math.random()*6,rift:true});
     burst(q.path[0].x,q.path[0].y-8,'#a86bff',10);state.rclock=w.gap*1.6;}}
   tickStatus(dt,w);
   for(const e of state.enemies){
-    e.slow-=dt;if(e.onFire>0)e.onFire-=dt;
+    e.slow-=dt;if(e.onFire>0)e.onFire-=dt;if(e.weak>0)e.weak-=dt;
     if(e.stun>0){e.stun-=dt;if(e.frozen>0)e.frozen-=dt;e.left=(e.path.length-e.i);continue;}
     if(MONSTERS[e.id].boss)bossTick(e,dt,w,adds);
     let step=e.speed*(e.slow>0?.53:1)*(e.aura||1)*dt;
@@ -2068,6 +2155,7 @@ const STYLE={FIRE:'flame',RAIN:'rain',STAR:'star',AXE:'axe',WIND:'wind',LIGHT:'b
   ROCK:'boulder',BRIDGE:'bolt',HORSE:'charge',BELL:'ring',DRUM:'thump',ROBOT:'laser',BOAT:'cannon',SUN:'sunray',MOON:'moonbeam',CLOUD:'storm'};
 for(const w of FREE_WORDS)STYLE[w]='toss';
 for(const [w,,,st] of LEGEND)if(words[w]?.legend)STYLE[w]=st;
+for(const [w,,,st] of POWER.concat(MEME))if(words[w]?.power||words[w]?.meme)STYLE[w]=st;
 for(const [w,,,,,,,st] of EXTRA)if(st)STYLE[w]=st;
 const SHOT={toss:[.36,1],flame:[.2,.55],rain:[.36,.6],star:[.34,1],axe:[.44,.5],wind:[.28,1],beam:[.14,.2],roots:[.34,.4],bird:[.34,1],jet:[.24,1],shard:[.2,1],
   fish:[.36,1],boulder:[.46,1],bolt:[.18,1],charge:[.26,1],ring:[.3,.85],thump:[.3,.5],laser:[.12,.2],cannon:[.38,1],sunray:[.3,.4],moonbeam:[.32,.4],storm:[.32,.5]};
@@ -2132,7 +2220,7 @@ function drawShot(g,s,k=1,clock=0){
 function resize(){
   const r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);
   viewW=Math.max(200,r.width);viewH=Math.max(160,r.height);
-  cv.width=Math.round(viewW*dpr);cv.height=Math.round(viewH*dpr);night.width=cv.width;night.height=cv.height;
+  cv.width=Math.round(viewW*dpr);cv.height=Math.round(viewH*dpr);night.width=Math.ceil(viewW/3);night.height=Math.ceil(viewH/3);
   zoom=Math.max(.6,Math.min(1.25,Math.min(viewW/860,viewH/540)));
 }
 function drawLetter(g){
@@ -2173,51 +2261,76 @@ const VIVID={FIRE:'#e5492e',RAIN:'#4aa3df',STAR:'#f2b500',AXE:'#9a7442',FAST:'#f
   BELL:'#dfa01f',DRUM:'#d84f4b',ROBOT:'#6b83b8',BOAT:'#27a199',LOUD:'#ee8527',SUN:'#f4a20e',MOON:'#777bd4',CLOUD:'#8aa3c4',SHIELD:'#78ad62',HELP:'#96c033'};
 for(const w in VIVID)words[w].color=VIVID[w];
 const towerSize=(t,lv)=>Math.min(70,44+(t.word.length-3)*5+(lv-1)*4);
-const dotPattern=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.fillStyle='rgba(150,172,60,.38)';g.beginPath();g.arc(2,2,1.1,0,7);g.arc(6,6,1.1,0,7);g.fill();return ctx.createPattern(c,'repeat');})();
+const dotPattern=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.fillStyle='rgba(150,172,60,.38)';g.beginPath();g.arc(2,2,1.1,0,7);g.arc(6,6,1.1,0,7);g.fill();const p=ctx.createPattern(c,'repeat');p._src=c;return p;})();
 // Towers are big extruded first letters with a long flat shadow; the tower's words stack at its foot. Longer words stand taller.
-function sparkle(x,y,r,col){ctx.save();ctx.fillStyle=col;ctx.shadowColor='#ffcf4a';ctx.shadowBlur=6;ctx.beginPath();
-  ctx.moveTo(x,y-r*2.2);ctx.quadraticCurveTo(x,y,x+r*2.2,y);ctx.quadraticCurveTo(x,y,x,y+r*2.2);ctx.quadraticCurveTo(x,y,x-r*2.2,y);ctx.quadraticCurveTo(x,y,x,y-r*2.2);ctx.fill();ctx.restore();}
+const claimLayer=document.createElement('canvas');let claimKey='';
+function paintClaim(){const key=state.towers.map(t=>t.tx+','+t.ty).join(';');if(key===claimKey)return;claimKey=key;
+  claimLayer.width=W*T;claimLayer.height=H*T;const g=claimLayer.getContext('2d');
+  g.beginPath();g.arc(BASE.x,BASE.y+4,104,0,7);for(const t of state.towers){g.moveTo(t.x+74,t.y);g.arc(t.x,t.y,74,0,7);}
+  g.fillStyle='rgba(208,226,112,.34)';g.fill();g.fillStyle=g.createPattern(dotPattern._src,'repeat');g.fill();}
+const SPK=new Map();
+function sparkle(x,y,r,col){let c=SPK.get(col);if(!c){c=document.createElement('canvas');c.width=c.height=48;const g=c.getContext('2d'),q=24,R=22;g.fillStyle=col;g.beginPath();
+  g.moveTo(q,q-R);g.quadraticCurveTo(q,q,q+R,q);g.quadraticCurveTo(q,q,q,q+R);g.quadraticCurveTo(q,q,q-R,q);g.quadraticCurveTo(q,q,q,q-R);g.fill();SPK.set(col,c);}
+  const d=r*2.2;ctx.drawImage(c,x-d,y-d,d*2,d*2);}
+// Towers are drawn once into an offscreen sprite (letter, frame, glow, icon, stars, name) and then blitted:
+// with 40+ upgraded towers the per-frame text extrusion and blurred glows were the main cause of lag.
+let lowFx=false,fxSlow=0;
+const TSPR=new Map();
+try{document.fonts?.ready.then(()=>TSPR.clear());document.fonts?.addEventListener('loadingdone',()=>TSPR.clear());}catch{}
+function paintTower(g,t,x,by,lv,size,ghost,ok){
+  const e=words[t.word],fr=LEVELS[lv].frame,ch=t.word[0];
+  g.save();g.lineJoin='round';
+  g.font='700 '+size+'px Fredoka, "Barlow Condensed", sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
+  g.save();g.transform(1,0,1.15,-.5,x-3,by+2);g.fillStyle='rgba(72,68,58,.2)';g.fillText(ch,0,0);g.restore();
+  if(e.harvest){g.fillStyle=shade('#69ad49',.1);for(let i=0;i<5;i++){const a=i*1.3+t.word.length;g.beginPath();g.arc(x-size*.45+Math.cos(a)*9-6,by+2+Math.sin(a)*5,3.2+(i%2),0,7);g.fill();}}
+  if(e.legend&&!ghost){const hg=g.createRadialGradient(x-2,by-2,2,x-2,by-2,size*.78);hg.addColorStop(0,'rgba(255,236,150,.75)');hg.addColorStop(1,'rgba(255,214,90,0)');g.fillStyle=hg;g.beginPath();g.ellipse(x-2,by-2,size*.78,size*.3,0,0,7);g.fill();}
+  if(e.meme&&!ghost){const hg=g.createRadialGradient(x-2,by-2,2,x-2,by-2,size*.78);hg.addColorStop(0,'rgba(255,150,200,.6)');hg.addColorStop(1,'rgba(255,150,200,0)');g.fillStyle=hg;g.beginPath();g.ellipse(x-2,by-2,size*.78,size*.3,0,0,7);g.fill();}
+  if(e.shield){g.strokeStyle=e.color;g.lineWidth=3;g.setLineDash([8,5]);g.beginPath();g.ellipse(x-2,by-2,size*.62,size*.24,0,0,7);g.stroke();g.setLineDash([]);}
+  const depth=Math.round(size*.24),side=shade(e.color,-.42),sx=-1.02,sy=.7;
+  g.fillStyle=shade(e.color,-.58);g.fillText(ch,x+depth*sx-1,by+depth*sy+1);
+  g.fillStyle=side;for(let i=depth;i>=1;i--)g.fillText(ch,x+i*sx,by+i*sy);
+  const fx=x,fy=by;
+  if(lv>=3){g.save();g.shadowColor=LV_GLOW[lv];g.shadowBlur=14+(lv-3)*5;g.lineWidth=7+(lv-3);g.strokeStyle=fr;g.strokeText(ch,fx,fy);g.restore();}
+  if(e.legend&&!ghost&&lv===1){g.save();g.shadowColor='#ffcf4a';g.shadowBlur=9;g.lineWidth=3.5;g.strokeStyle='#ffe08a';g.strokeText(ch,fx,fy);g.restore();}
+  if(ghost||lv>1){g.lineWidth=lv===2?5:ghost?3:6;g.strokeStyle=ghost?(ok?'#2f7d24':'#c93a26'):fr;g.strokeText(ch,fx,fy);}
+  const gr=g.createLinearGradient(0,fy-size*.72,0,fy);gr.addColorStop(0,shade(e.color,.22));gr.addColorStop(.55,e.color);gr.addColorStop(1,shade(e.color,-.1));
+  g.fillStyle=gr;g.fillText(ch,fx,fy);
+  g.textBaseline='middle';
+  if(!ghost){g.font=Math.round(size*.3)+'px sans-serif';g.fillText(e.icon,x+size*.42,by-size*.74);}
+  if(lv>1){g.font='700 12px system-ui';g.lineWidth=3.5;g.strokeStyle='#fff';const st='★'.repeat(lv);g.strokeText(st,x,by-size*.86);g.fillStyle=LV_STAR[lv];g.fillText(st,x,by-size*.86);}
+  if(!ghost){
+    const lx=x-size*.36;g.textAlign='left';g.textBaseline='alphabetic';
+    if(t.mod){g.font='700 11px "Barlow Condensed", Fredoka, sans-serif';g.lineWidth=3;g.strokeStyle='#fffffff0';g.strokeText(t.mod,lx,by-9);g.fillStyle=shade(words[t.mod].color,-.45);g.fillText(t.mod,lx,by-9);}
+    g.font='700 17px "Barlow Condensed", Fredoka, sans-serif';g.lineWidth=4;g.strokeStyle=e.legend?'#fff3c4':e.meme?'#ffe0ef':'#fffffff0';g.strokeText(t.word,lx,by+5);g.fillStyle=e.legend?'#7a4a00':e.meme?'#a0306a':'#111316';g.fillText(t.word,lx,by+5);
+  }
+  g.restore();
+}
+function towerSprite(t,lv,size){
+  const k=Math.min(3,dpr*zoom),key=t.word+'|'+lv+'|'+(t.mod||'')+'|'+size+'|'+k;let c=TSPR.get(key);if(c)return c;
+  c=document.createElement('canvas');let g=c.getContext('2d');g.font='700 17px "Barlow Condensed", Fredoka, sans-serif';
+  const lw=Math.max(g.measureText(t.word).width,t.mod?g.measureText(t.mod).width:0);
+  const L=Math.ceil(size*1.3+26),R=Math.ceil(Math.max(size*.85+26,lw-size*.36+30)),Tp=Math.ceil(size*1.05+26),B=Math.ceil(size*.5+26);
+  c.width=Math.ceil((L+R)*k);c.height=Math.ceil((Tp+B)*k);g=c.getContext('2d');g.scale(k,k);
+  paintTower(g,t,L,Tp,lv,size,false,true);
+  c.ox=L;c.oy=Tp;c.w=L+R;c.h=Tp+B;if(TSPR.size>320)TSPR.clear();TSPR.set(key,c);return c;
+}
 function drawTower(t,ghost=false,ok=true){
-  const e=words[t.word],x=t.x,y=t.y,lv=ghost?1:lvOf(t),fr=LEVELS[lv].frame,ch=t.word[0],size=towerSize(t,lv);
+  const e=words[t.word],x=t.x,y=t.y,lv=ghost?1:lvOf(t),size=towerSize(t,lv);
   if(!ghost&&time<t.born)return;
   const pop=ghost?0:Math.max(0,1-(time-t.born)*3.2),by=y+8-pop*pop*22,rec=!ghost&&t.flash>0?Math.min(1,t.flash*6):0;
-  ctx.save();ctx.globalAlpha=ghost?.6:1;ctx.lineJoin='round';
-  ctx.font='700 '+size+'px Fredoka, "Barlow Condensed", sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  // cast shadow: the letter laid flat toward the lower left
-  ctx.save();ctx.transform(1,0,1.15,-.5,x-3,by+2);ctx.fillStyle='rgba(72,68,58,.2)';ctx.fillText(ch,0,0);ctx.restore();
-  // kind marker on the ground: harvesters get a leafy ring, shields a guard ring
-  if(e.harvest){ctx.fillStyle=shade('#69ad49',.1);for(let i=0;i<5;i++){const a=i*1.3+t.x;ctx.beginPath();ctx.arc(x-size*.45+Math.cos(a)*9-6,by+2+Math.sin(a)*5,3.2+(i%2),0,7);ctx.fill();}}
-  if(e.legend&&!ghost){const p=.5+Math.sin(time*3+t.x)*.5,hg=ctx.createRadialGradient(x-2,by-2,2,x-2,by-2,size*.78);
-    hg.addColorStop(0,'rgba(255,236,150,'+(.55+p*.3)+')');hg.addColorStop(1,'rgba(255,214,90,0)');ctx.fillStyle=hg;ctx.beginPath();ctx.ellipse(x-2,by-2,size*.78,size*.3,0,0,7);ctx.fill();
-    ctx.strokeStyle='rgba(214,160,20,'+(.45+p*.35)+')';ctx.lineWidth=1.6;ctx.setLineDash([3,6]);ctx.lineDashOffset=-time*14;ctx.beginPath();ctx.ellipse(x-2,by-2,size*.66,size*.25,0,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;}
-  if(e.shield){ctx.strokeStyle=e.color;ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.beginPath();ctx.ellipse(x-2,by-2,size*.62,size*.24,0,0,7);ctx.stroke();ctx.setLineDash([]);}
-  // extruded body
-  const depth=Math.round(size*.24),side=shade(e.color,-.42),sx=-1.02,sy=.7;
-  ctx.fillStyle=shade(e.color,-.58);ctx.fillText(ch,x+depth*sx-1,by+depth*sy+1);
-  ctx.fillStyle=side;for(let i=depth;i>=1;i--)ctx.fillText(ch,x+i*sx,by+i*sy);
-  // face (+ level frame: silver at Lv.2, glowing gold at Lv.3)
-  const fx=x+rec*1.5,fy=by-rec*2;
-  if(lv>=3){ctx.save();ctx.shadowColor=LV_GLOW[lv];ctx.shadowBlur=14+(lv-3)*5+Math.sin(time*4)*5;ctx.lineWidth=7+(lv-3);ctx.strokeStyle=fr;ctx.strokeText(ch,fx,fy);ctx.restore();}
-  if(lv>=4&&!ghost){ctx.save();ctx.globalAlpha=.5+Math.sin(time*3+t.x)*.2;ctx.strokeStyle=LV_GLOW[lv];ctx.lineWidth=2;ctx.setLineDash([2,7]);ctx.lineDashOffset=time*20;ctx.beginPath();ctx.ellipse(x-2,by-2,size*.74,size*.29,0,0,7);ctx.stroke();ctx.restore();}
-  if(e.legend&&!ghost&&lv===1){ctx.save();ctx.shadowColor='#ffcf4a';ctx.shadowBlur=8+Math.sin(time*4+t.x)*3;ctx.lineWidth=3.5;ctx.strokeStyle='#ffe08a';ctx.strokeText(ch,fx,fy);ctx.restore();}
-  if(ghost||lv>1){ctx.lineWidth=lv===2?5:ghost?3:6;ctx.strokeStyle=ghost?(ok?'#2f7d24':'#c93a26'):fr;ctx.strokeText(ch,fx,fy);
-    if(lv>1){ctx.lineWidth=1.2;ctx.strokeStyle=LV_INK[lv];}}
-  const gr=ctx.createLinearGradient(0,fy-size*.72,0,fy);gr.addColorStop(0,shade(e.color,.22));gr.addColorStop(.55,e.color);gr.addColorStop(1,shade(e.color,-.1));
-  ctx.fillStyle=gr;ctx.fillText(ch,fx,fy);
-  if(rec>0){ctx.globalAlpha=rec*.55;ctx.fillStyle='#fff';ctx.fillText(ch,fx,fy);ctx.globalAlpha=1;}
-  ctx.textBaseline='middle';
-  if(!ghost){ctx.font=Math.round(size*.3)+'px sans-serif';ctx.fillText(e.icon,x+size*.42,by-size*.74);}
-  if(lv>1){ctx.font='700 12px system-ui';ctx.lineWidth=3.5;ctx.strokeStyle='#fff';const st='★'.repeat(lv);ctx.strokeText(st,x,by-size*.86);ctx.fillStyle=LV_STAR[lv];ctx.fillText(st,x,by-size*.86);}
-  if(lv===5&&!ghost)for(let i=0;i<4;i++){const a=-time*1.2+i*1.571+t.x*.01;sparkle(x+Math.cos(a)*size*.66,by-size*.45+Math.sin(a)*size*.26,2+Math.sin(time*6+i)*.8,i%2?'#e8fbff':'#7fe7ff');}
-  if(e.legend&&!ghost)for(let i=0;i<3;i++){const a=time*1.5+i*2.09+t.x*.01,r=2.2+1.6*(.5+Math.sin(time*5+i*2)*.5);
-    sparkle(x+Math.cos(a)*size*.58,by-size*.42+Math.sin(a)*size*.24-Math.sin(time*2+i)*5,r,i===1?'#fff6c8':'#ffd54a');}
-  // word stack at the foot: upgrade word small on top, the tower word big and black below
-  if(!ghost){
-    const lx=x-size*.36;ctx.textAlign='left';ctx.textBaseline='alphabetic';
-    if(t.mod){ctx.font='700 11px "Barlow Condensed", Fredoka, sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#fffffff0';ctx.strokeText(t.mod,lx,by-9);ctx.fillStyle=shade(words[t.mod].color,-.45);ctx.fillText(t.mod,lx,by-9);}
-    ctx.font='700 17px "Barlow Condensed", Fredoka, sans-serif';ctx.lineWidth=4;ctx.strokeStyle=e.legend?'#fff3c4':'#fffffff0';ctx.strokeText(t.word,lx,by+5);ctx.fillStyle=e.legend?'#7a4a00':'#111316';ctx.fillText(t.word,lx,by+5);
+  if(ghost){ctx.save();ctx.globalAlpha=.6;paintTower(ctx,t,x,by,1,size,true,ok);ctx.restore();return;}
+  if(!lowFx){
+    if(e.legend){const p=.5+Math.sin(time*3+t.x)*.5;ctx.strokeStyle='rgba(214,160,20,'+(.45+p*.35)+')';ctx.lineWidth=1.6;ctx.setLineDash([3,6]);ctx.lineDashOffset=-time*14;ctx.beginPath();ctx.ellipse(x-2,by-2,size*.66,size*.25,0,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;}
+    if(lv>=4){ctx.save();ctx.globalAlpha=.5+Math.sin(time*3+t.x)*.2;ctx.strokeStyle=LV_GLOW[lv];ctx.lineWidth=2;ctx.setLineDash([2,7]);ctx.lineDashOffset=time*20;ctx.beginPath();ctx.ellipse(x-2,by-2,size*.74,size*.29,0,0,7);ctx.stroke();ctx.restore();}
   }
-  ctx.restore();
+  const c=towerSprite(t,lv,size),oy=by-rec*2;
+  ctx.drawImage(c,x-c.ox,oy-c.oy,c.w,c.h);
+  if(rec>0){ctx.save();ctx.globalAlpha=rec*.3;ctx.globalCompositeOperation='lighter';ctx.drawImage(c,x-c.ox,oy-c.oy,c.w,c.h);ctx.restore();}
+  if(!lowFx){
+    if(lv===5)for(let i=0;i<2;i++){const a=-time*1.2+i*3.142+t.x*.01;sparkle(x+Math.cos(a)*size*.66,by-size*.45+Math.sin(a)*size*.26,2+Math.sin(time*6+i)*.8,i%2?'#e8fbff':'#7fe7ff');}
+    if(e.legend)for(let i=0;i<3;i++){const a=time*1.5+i*2.09+t.x*.01,r=2.2+1.6*(.5+Math.sin(time*5+i*2)*.5);
+      sparkle(x+Math.cos(a)*size*.58,by-size*.42+Math.sin(a)*size*.24-Math.sin(time*2+i)*5,r,i===1?'#fff6c8':'#ffd54a');}
+  }
 }
 function drawCastle(x,y){
   ctx.save();ctx.translate(x,y);ctx.lineJoin='round';
@@ -2266,6 +2379,7 @@ function drawEnemy(e){
   else if(e.stun>0){ctx.font='12px sans-serif';ctx.fillText('💫',e.x,e.y-S*.6-14);}
   if(e.burn>0||e.onFire>0){ctx.font='12px sans-serif';ctx.fillText('🔥',e.x+S*.4,e.y-S*.3+Math.sin(time*14+e.wob)*1.5);}
   if(e.wet>0&&!(e.frozen>0)){ctx.font='10px sans-serif';ctx.fillText('💧',e.x-S*.45,e.y-S*.3);}
+  if(e.weak>0){ctx.font='10px sans-serif';ctx.fillText('💢',e.x+S*.45,e.y-S*.55);}
   ctx.fillStyle='#31272e';ctx.fillRect(e.x-bw/2,by,bw,4);ctx.fillStyle=MONSTERS[e.id].boss?'#ff4655':'#ffd48a';ctx.fillRect(e.x-bw/2,by,bw*Math.max(0,e.hp/e.max),4);
 }
 function draw(){
@@ -2279,8 +2393,7 @@ function draw(){
   // build radius
   if(pend&&canAct()){ctx.setLineDash([7,7]);ctx.lineDashOffset=-time*20;ctx.strokeStyle='#2f7d24cc';ctx.lineWidth=2;ctx.beginPath();ctx.arc(P.x,P.y,BUILD_R,0,7);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#2f7d2410';ctx.fill();}
   // claimed ground: a dotted lime wash around the castle and every tower
-  ctx.beginPath();ctx.arc(BASE.x,BASE.y+4,104,0,7);for(const t of state.towers){ctx.moveTo(t.x+74,t.y);ctx.arc(t.x,t.y,74,0,7);}
-  ctx.fillStyle='rgba(208,226,112,.34)';ctx.fill();ctx.fillStyle=dotPattern;ctx.fill();
+  paintClaim();ctx.drawImage(claimLayer,sx,sy,sw,shh,sx,sy,sw,shh);
   for(const t of state.towers)drawAura(t);
   // base
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -2345,9 +2458,9 @@ function draw(){
   if(state.nightA>.01){
     const n=night.getContext('2d');n.setTransform(1,0,0,1,0,0);n.globalCompositeOperation='source-over';n.clearRect(0,0,night.width,night.height);
     n.fillStyle='rgba(14,20,58,'+state.nightA+')';n.fillRect(0,0,night.width,night.height);n.globalCompositeOperation='destination-out';
-    const light=(x,y,r)=>{const X=(x-cam.x)*zoom*dpr,Y=(y-cam.y)*zoom*dpr,R=r*zoom*dpr;const g=n.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,'rgba(0,0,0,.95)');g.addColorStop(1,'rgba(0,0,0,0)');n.fillStyle=g;n.fillRect(X-R,Y-R,R*2,R*2);};
+    const NS=night.width/viewW,light=(x,y,r)=>{if(!vis(x,y,r))return;const X=(x-cam.x)*zoom*NS,Y=(y-cam.y)*zoom*NS,R=r*zoom*NS;n.drawImage(LIGHT,X-R,Y-R,R*2,R*2);};
     light(P.x,P.y,120);light(BASE.x,BASE.y,140);state.towers.forEach(t=>light(t.x,t.y-14,90));
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(night,0,0);
+    ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(night,0,0,cv.width,cv.height);
   }
   // monsters stay readable above fog and night: black bodies, white eyes, a pale rim at night
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.scale(zoom,zoom);ctx.translate(-Math.round(cam.x)+sh,-Math.round(cam.y));
@@ -2376,7 +2489,8 @@ function drawHud(){
   if(html!==hudCache){hudCache=html;$('hud').innerHTML=html;placeOverlays();}
 }
 function loop(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  if(started&&raw<.5){fxSlow=raw>.034?Math.min(6,fxSlow+raw):Math.max(0,fxSlow-raw*.5);if(!lowFx&&fxSlow>=3){lowFx=true;}else if(lowFx&&fxSlow<=0)lowFx=false;}
   if(started&&!state.quiz&&!state.practice){update(dt);if(state.ff&&state.mode==='fight')update(dt);}else time+=dt;
   rankTimer-=dt;if(rankTimer<=0){rankTimer=.5;renderRank();}
   tutTimer-=dt;if(tutTimer<=0){tutTimer=.25;tutTick();}
@@ -2404,6 +2518,14 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(KEYMAP[e.code])keys.delete(KEYMAP[e.code]);});
 window.addEventListener('blur',()=>keys.clear());
 function toWorld(e){const r=cv.getBoundingClientRect();return {x:cam.x+(e.clientX-r.left)/zoom,y:cam.y+(e.clientY-r.top)/zoom};}
+// iPad/phone: block the long-press menu, text selection, pinch zoom and double-tap zoom over the game.
+{const inField=t=>t&&t.closest&&t.closest('input,textarea');
+  document.addEventListener('contextmenu',e=>{if(!inField(e.target))e.preventDefault();});
+  document.addEventListener('selectstart',e=>{if(!inField(e.target))e.preventDefault();});
+  for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+  document.addEventListener('dblclick',e=>{if(!inField(e.target))e.preventDefault();},{passive:false});
+  let lastTouch=0;document.addEventListener('touchend',e=>{const now=Date.now();if(now-lastTouch<300&&e.target===cv)e.preventDefault();lastTouch=now;},{passive:false});}
 cv.addEventListener('pointerdown',e=>{
   if(!started)return;
   if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur();
